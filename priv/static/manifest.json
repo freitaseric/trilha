@@ -1,0 +1,40 @@
+{
+  "id": "/",
+  "name": "Trilha",
+  "short_name": "Trilha",
+  "start_url": "/",
+  "orientation": "natural",
+  "icons": [
+    {
+      "src": "/images/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#0055AA",
+  "background_color": "#0055AA",
+  "display_override": ["window-controls-overlay"],
+  "display": "standalone",
+  "prefer_related_applications": false,
+  "screenshots": [
+    {
+      "src": "/images/screenshot-wide.png",
+      "sizes": "1050x716",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Trilha no desktop"
+    },
+    {
+      "src": "/images/screenshot-narrow.png",
+      "sizes": "410x829",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Trilha no celular"
+    }
+  ]
+}

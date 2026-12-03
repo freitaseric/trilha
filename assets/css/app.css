@@ -100,6 +100,45 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /* Make LiveView wrapper divs transparent for layout */
-[data-phx-session], [data-phx-teleported-src] { display: contents }
+[data-phx-session],
+[data-phx-teleported-src] {
+  display: contents;
+}
 
 /* This file is for your main application CSS */
+
+/* Fora do modo instalado, a barra fica escondida */
+#titlebar {
+  display: none;
+}
+
+/* Só aparece quando a app está instalada com WCO ativo */
+@media (display-mode: window-controls-overlay) {
+  #titlebar {
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: fixed;
+    left: env(titlebar-area-x, 0);
+    top: env(titlebar-area-y, 0);
+    width: env(titlebar-area-width, 100%);
+    height: env(titlebar-area-height, 40px);
+    padding: 0 12px;
+    background: #0055aa;
+    color: white;
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+
+  /* Botões precisam ser "no-drag", senão não recebem clique */
+  #titlebar button {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+
+  /* Empurra o conteúdo para não ficar embaixo da barra */
+  main {
+    padding-top: 40px;
+  }
+}
