@@ -3,7 +3,7 @@ import Config
 # Configure your database
 config :trilha, Trilha.Repo,
   username: "postgres",
-  password: "postgres",
+  password: "trilha-dev",
   hostname: "localhost",
   database: "trilha_dev",
   stacktrace: true,
