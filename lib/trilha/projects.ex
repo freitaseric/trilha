@@ -1,4 +1,6 @@
 defmodule Trilha.Projects do
+  import Ecto.Query
+
   alias Trilha.Repo
   alias Trilha.Projects.Category
   alias Trilha.Projects.Project
@@ -16,6 +18,13 @@ defmodule Trilha.Projects do
   end
 
   def get_project!(id), do: Repo.get!(Project, id)
+
+  def list_projects() do
+    Project
+    |> order_by(:name)
+    |> preload(:category)
+    |> Repo.all()
+  end
 
   def update_project(%Project{} = project, attrs) do
     project

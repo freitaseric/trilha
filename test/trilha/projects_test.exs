@@ -87,5 +87,17 @@ defmodule Trilha.ProjectTest do
 
       assert_raise Ecto.NoResultsError, fn -> Projects.get_project!(project.id) end
     end
+
+    test "listar ordena por nome e carrega categorias" do
+      category = category_fixture()
+      project_fixture(%{name: "Beta"})
+      project_fixture(%{name: "Alfa", category_id: category.id})
+
+      assert [first, second] = Projects.list_projects()
+
+      assert first.name == "Alfa"
+      assert first.category.name == category.name
+      assert second.name == "Beta"
+    end
   end
 end
