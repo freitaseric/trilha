@@ -61,5 +61,23 @@ defmodule Trilha.ProjectTest do
 
       assert "has already been taken" in errors_on(changeset).slug
     end
+
+    test "editar muda só o que foi enviado" do
+      project = project_fixture()
+
+      assert {:ok, updated} = Projects.update_project(project, %{status: :paused})
+
+      assert updated.status == :paused
+      assert updated.name == project.name
+    end
+
+    test "editar com slug longo é recusado e nada muda" do
+      project = project_fixture()
+
+      assert {:error, changeset} = Projects.update_project(project, %{slug: "12345"})
+
+      assert "should be at most 4 character(s)" in errors_on(changeset).slug
+      assert Repo.reload!(project).slug == project.slug
+    end
   end
 end

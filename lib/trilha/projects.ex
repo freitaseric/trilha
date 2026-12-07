@@ -14,4 +14,10 @@ defmodule Trilha.Projects do
     |> Project.changeset(attrs)
     |> Repo.insert()
   end
+
+  def update_project(%Project{} = project, attrs) do
+    project
+    |> Project.changeset(attrs)
+    |> Repo.update()
+  end
 end
