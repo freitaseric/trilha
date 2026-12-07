@@ -79,5 +79,13 @@ defmodule Trilha.ProjectTest do
       assert "should be at most 4 character(s)" in errors_on(changeset).slug
       assert Repo.reload!(project).slug == project.slug
     end
+
+    test "excluir remove o projeto" do
+      project = project_fixture()
+
+      assert {:ok, %Project{}} = Projects.delete_project(project)
+
+      assert_raise Ecto.NoResultsError, fn -> Projects.get_project!(project.id) end
+    end
   end
 end

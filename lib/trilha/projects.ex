@@ -15,9 +15,13 @@ defmodule Trilha.Projects do
     |> Repo.insert()
   end
 
+  def get_project!(id), do: Repo.get!(Project, id)
+
   def update_project(%Project{} = project, attrs) do
     project
     |> Project.changeset(attrs)
     |> Repo.update()
   end
+
+  def delete_project(%Project{} = project), do: Repo.delete(project)
 end
