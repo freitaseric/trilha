@@ -1,0 +1,65 @@
+defmodule Trilha.ProjectTest do
+  use Trilha.DataCase
+
+  import Trilha.ProjectsFixtures
+
+  alias Trilha.Projects
+  alias Trilha.Projects.Category
+  alias Trilha.Projects.Project
+
+  describe "categorias" do
+    test "criar só com o nome usa a cor e o ícone padrão" do
+      assert {:ok, %Category{} = category} = Projects.create_category(%{name: "Pessoal"})
+
+      assert category.name == "Pessoal"
+      assert category.color == "#0055AA"
+      assert category.icon_name == "home"
+    end
+
+    test "sem nome é recusada" do
+      assert {:error, changeset} = Projects.create_category(%{})
+
+      assert "can't be blank" in errors_on(changeset).name
+    end
+
+    test "nome repetido é recusado" do
+      category = category_fixture()
+
+      assert {:error, changeset} = Projects.create_category(%{name: category.name})
+
+      assert "has already been taken" in errors_on(changeset).name
+    end
+  end
+
+  describe "projetos" do
+    test "criar com slug e nome começa como planejado" do
+      assert {:ok, %Project{} = project} =
+               Projects.create_project(%{slug: "1234", name: "Trilha"})
+
+      assert project.slug == "1234"
+      assert project.name == "Trilha"
+      assert project.status == :planned
+    end
+
+    test "slug com 5 caracteres é recusado" do
+      assert {:error, changeset} = Projects.create_project(%{slug: "12345", name: "Trilha"})
+
+      assert "should be at most 4 character(s)" in errors_on(changeset).slug
+    end
+
+    test "sem nome é recusada" do
+      assert {:error, changeset} = Projects.create_project(%{slug: "1234"})
+
+      assert "can't be blank" in errors_on(changeset).name
+    end
+
+    test "slug repetido é recusado" do
+      project = project_fixture()
+
+      assert {:error, changeset} =
+               Projects.create_project(%{slug: project.slug, name: "Outro nome"})
+
+      assert "has already been taken" in errors_on(changeset).slug
+    end
+  end
+end
