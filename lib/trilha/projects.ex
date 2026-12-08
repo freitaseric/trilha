@@ -277,6 +277,7 @@ defmodule Trilha.Projects do
         description: deployment.url,
         subject_type: "deployment",
         subject_id: deployment.id,
+        occurred_at: deployment.deployed_at,
         metadata: %{
           "commit_sha" => deployment.commit_sha,
           "environment" => to_string(deployment.environment),

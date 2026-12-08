@@ -360,6 +360,7 @@ defmodule Trilha.ProjectTest do
       assert activity.subject_type == "deployment"
       assert activity.subject_id == deployment.id
       assert activity.metadata["commit_sha"] == "abc123"
+      assert activity.occurred_at == ~U[2026-12-07 10:00:00Z]
     end
 
     test "deployment com falha registra atividade" do
