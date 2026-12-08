@@ -2,6 +2,8 @@
 
 Documento escrito a partir da observação do comportamento de um app existente. Descreve **o quê**, não **como**: não há código, nomes de arquivos nem estrutura interna copiados. Quem implementa deve trabalhar só a partir deste documento. Nomes de campos e rótulos abaixo são sugestões: renomeie à vontade.
 
+> **Como ler (revisão de 07/12/2026).** As seções 1 a 9 descrevem o app original e ficam como referência. O que o Trilha de fato vai ter está nas seções 12 a 14: **onde houver conflito, elas valem.**
+
 ---
 
 ## 1. Propósito
@@ -170,7 +172,7 @@ Uso individual, dados em um único arquivo, sobe com um comando, sem dependênci
 
 **Marcos de expansão (não pule)**
 
-1. _Núcleo_: modelo + regras da seção 4 + testes + API. Sem UI bonita.
+1. _Núcleo_: modelo (seção 13) + histórico + testes + API. Sem UI bonita.
 2. _Web mínima_: Início, projeto, histórico, relatório. Já útil no dia a dia.
 3. _Automação lendo o GitHub_, com fila de sugestões. Aqui o app começa a se pagar.
 4. _Backup automático fora da máquina_ e acesso por VPN.
@@ -189,107 +191,125 @@ Uso individual, dados em um único arquivo, sobe com um comando, sem dependênci
 
 ## 12. Decisões fechadas (para não decidir de novo)
 
-Estas escolhas valem até haver um motivo concreto para mudar. Se surgir dúvida durante o desenvolvimento, a resposta já está aqui.
+Estas escolhas valem até haver um motivo concreto para mudar. Revistas em 07/12/2026: o Trilha é alimentado pelo GitHub (commits, pushes, pull requests, issues, releases, milestones e Actions), por agentes de IA e por outras automações, com o mínimo de digitação.
 
-**Banco: PostgreSQL.** Padrão do Phoenix (todo tutorial assume), suporta bem dois escritores (você e o agente), é a base de referência do Oban, tem `jsonb` para guardar o que o agente leu do GitHub e evita a decisão mais cara de desfazer (trocar de banco depois). Custo: um serviço a mais na máquina e um `pg_dump` agendado.
+**Banco: PostgreSQL.** Padrão do Phoenix, suporta bem dois escritores (você e a automação), é a base de referência do Oban, tem `jsonb` para guardar o que veio do GitHub e evita a decisão mais cara de desfazer.
 
-| Tema         | Decisão                                                                                                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Estrutura    | Um único app Phoenix. Contextos: `Projetos`, `Historico`, `Relatorios`, `Sincronizacao`. Sem umbrella.                                                        |
-| Jobs         | Oban: rotina diária do agente, retrato mensal, backup.                                                                                                        |
-| Interface    | LiveView + Tailwind do gerador. Sem biblioteca de componentes.                                                                                                |
-| Gantt        | SVG gerado no servidor, sem biblioteca JS.                                                                                                                    |
-| IDs          | Inteiros (bigint) + campo `id_externo` onde couber.                                                                                                           |
-| Datas        | Tipo `date` para dias; carimbo de criação em `utc_datetime` e exibição no fuso configurado. Dia "de hoje" sempre calculado no fuso configurado, nunca em UTC. |
-| Idioma       | pt-BR direto nos textos. Sem Gettext por enquanto.                                                                                                            |
-| Autenticação | `phx.gen.auth` para você; token de API separado (revogável) para o agente.                                                                                    |
-| Rede         | Escutar só na interface da VPN. Sem proxy reverso, sem domínio público.                                                                                       |
-| Deploy       | `mix release` + systemd na Dell. Sem Docker.                                                                                                                  |
-| Backup       | `pg_dump` diário + cópia para fora da máquina; restauração testada ao menos uma vez.                                                                          |
-| Testes       | ExUnit. As regras da seção 4 viram testes dos contextos (seção 14).                                                                                           |
-| Relatório    | Markdown e CSV primeiro. PDF por último.                                                                                                                      |
-| MCP          | Só depois que o agente funcionar via API HTTP.                                                                                                                |
+| Tema         | Decisão                                                                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estrutura    | Um único app Phoenix, sem umbrella. Contextos: `Projects` e `Github` (existem); `History` e `Reports` (a criar).                                      |
+| Nomes        | Código e banco em inglês. Textos da interface em pt-BR, sem Gettext por enquanto.                                                                     |
+| IDs          | UUID (`binary_id`). O identificador de fora fica em `external_id`.                                                                                    |
+| Listas       | `Ecto.Enum` gravado como inteiro, com `check` no banco. **Nunca renumerar** um valor já gravado; valores novos entram no fim.                         |
+| Datas        | Tipo `date` para dias; instantes em `utc_datetime`, exibidos no fuso configurado. Dia "de hoje" calculado no fuso configurado, nunca em UTC.          |
+| Entrada      | Tudo o que vem do GitHub entra por `Github.upsert_item/2`, seja qual for a fonte.                                                                     |
+| Sincronização | Consulta periódica à API do GitHub primeiro, porque o servidor só escuta na VPN. Webhooks e Actions ficam para depois e usam a mesma entrada.        |
+| Jobs         | Oban: sincronização, rotina do agente e backup.                                                                                                       |
+| Interface    | LiveView + Tailwind do gerador. Sem biblioteca de componentes.                                                                                        |
+| Autenticação | `phx.gen.auth` para você; token de API separado (revogável) para o agente.                                                                            |
+| Rede         | Escutar só na interface da VPN. Sem proxy reverso, sem domínio público.                                                                               |
+| Deploy       | `mix release` + systemd na Dell. Sem Docker.                                                                                                          |
+| Backup       | `pg_dump` diário + cópia para fora da máquina; restauração testada ao menos uma vez.                                                                  |
+| Testes       | ExUnit, nos contextos (seção 14).                                                                                                                     |
+| Relatório    | Markdown e CSV primeiro. PDF por último.                                                                                                              |
+| MCP          | Só depois que o agente funcionar via API HTTP.                                                                                                        |
 
-**Escopo inicial (cortes em relação ao original)**: começar com projeto, módulo, bug, release, nota e evento. Tarefa, marco, requisito, demanda, recurso e melhoria entram depois, cada uma seguindo o mesmo molde (tabela + regras de data + eventos). Interface: um painel por projeto com filtros, em vez de 12 abas.
+### Escopo
+
+Premissas: todos os projetos estão no GitHub; o que chegar por fora vira issue.
+
+| Conceito do original | No Trilha                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| Projeto, categoria   | Tabelas próprias                                                                                   |
+| Bug, demanda         | Issue do GitHub (`github_items`)                                                                   |
+| Release              | Release do GitHub (`github_items`); onde está rodando, `deployments`                               |
+| Módulo, marco        | Milestone do GitHub (`github_items`), quando o projeto tiver prazo                                 |
+| Histórico            | Tabela `events` (a criar)                                                                          |
+| Nota de diário       | Adiada até fazer falta                                                                             |
+| Tarefa, requisito, recurso, melhoria, progresso mensal | Fora por enquanto                                                |
+
+### Regras que continuam da seção 4
+
+- **Validação:** campos obrigatórios não podem ser vazios; texto vazio vira "sem valor"; erros voltam como lista de (campo, mensagem).
+- **Histórico:** o evento é gravado na mesma transação da mudança.
+- **Datas automáticas:** não há. As datas de abertura, fechamento e publicação vêm do GitHub.
+- **Atraso:** só para milestone com data limite: dias entre a data limite e o fechamento (ou hoje, se aberto), mínimo zero. Nunca gravado.
+
+### Relatório por período (proposta, revisar no Marco 2)
+
+Entrada e formatos como na seção 6. Seções: pull requests mesclados, issues abertas ou fechadas, releases publicadas, deployments e milestones com data limite ou fechamento no período.
 
 ---
 
 ## 13. Esquema do banco (para Ecto)
 
-Convenções: toda tabela tem `inserted_at`/`updated_at`. Enumerações como `string` com validação no changeset (mais fácil de evoluir que enum nativo). Campos de data em branco são `null`. Remoções seguem a seção 3 (projeto apaga em cascata; módulo e release "soltam" os filhos).
+Convenções: ids `binary_id`; toda tabela tem `inserted_at` e `updated_at`; datas em branco são `null`. Apagar um projeto apaga em cascata tudo o que é dele.
 
-**Campos comuns de rastreabilidade** (em módulo, bug, release, nota e evento):
+### Tabelas que existem
 
-- `origem`: `manual` ou `agente`.
-- `id_externo`: texto opcional (hash de commit, número de PR/issue, tag).
-- `evidencia`: `map`/`jsonb` opcional (links e trechos que justificaram o registro automático).
-- Índice **único parcial** em (`projeto_id`, `id_externo`) onde `id_externo` não é nulo, por tabela. É isso que torna a rotina do agente idempotente: reexecutar não duplica.
+**categories**
+`name` (obrigatório, único), `description`, `color`, `icon_name`. Apagar uma categoria deixa os projetos sem categoria.
 
-### Tabelas
+**projects**
+`category_id` (opc.), `slug` (obrigatório, até 4 caracteres, único), `name` (obrigatório), `description`, `status` (planned, in_progress, paused, closed), `starts_at`, `scheduled_end`.
 
-**projetos**
-`sigla` (1–4 caracteres, única), `nome`, `descricao`, `categoria` (profissional|pessoal), `status` (planejado|em_andamento|em_producao|pausado|encerrado), `inicio`, `fim_previsto`, `data_producao`, `url_producao`.
+**repositories**
+`project_id`, `full_name` (dono/repositório), `github_id` (opc., único), `default_branch`, `last_synced_at`. Único por (`project_id`, `full_name`).
 
-**repositorios** (substitui o campo de texto livre do original)
-`projeto_id`, `nome_completo` (ex.: dono/repositório), `url`, `ultimo_sha_analisado`, `ultima_sincronizacao_em`. Único por (`projeto_id`, `nome_completo`).
+**deployments**
+`repository_id`, `commit_sha`, `environment` (dev, stage, prod), `status` (pending, success, failure), `source` (manual, github, action, agent), `deployed_at`, `url` (opc.), `external_id` (opc.). Único por (`repository_id`, `external_id`).
 
-**modulos**
-`projeto_id`, `nome`, `descricao`, `inicio_previsto`, `entrega_prevista`, `inicio_real`, `entrega_real`, `status` (planejado|em_andamento|entregue|pausado), `pct_concluido` (0–100, com restrição no banco), campos de rastreabilidade.
+**github_items** (espelho do GitHub, uma linha por coisa, não por aviso)
+`repository_id`, `kind` (commit, pull_request, push, workflow_run; **a acrescentar:** issue, release, milestone), `external_id`, `title`, `author`, `state`, `url`, `payload` (jsonb), `occurred_at`, `processed_at` (vazio = ainda não analisado; volta a ficar vazio quando o item muda). Único por (`repository_id`, `kind`, `external_id`).
 
-**bugs**
-`projeto_id`, `modulo_id` (opc.), `release_id` (opc.), `titulo`, `descricao`, `severidade` (baixa|media|alta|critica), `abertura`, `prazo`, `correcao`, `status` (aberto|em_correcao|corrigido|descartado), `link_correcao`, campos de rastreabilidade.
+### Tabelas a criar
 
-**releases**
-`projeto_id`, `versao`, `data`, `ambiente` (homologacao|producao), `notas`, campos de rastreabilidade. Único por (`projeto_id`, `versao`, `ambiente`).
+**events** (desenho inicial, a fechar antes da migration)
+`project_id`, `occurred_at`, `kind`, `text`, `entity`, `entity_id`, `old_value`, `new_value`, `source`. Sem chave estrangeira em `entity_id`, que aponta para tabelas diferentes: a limpeza ao apagar o registro é feita no contexto, na mesma transação.
 
-**notas**
-`projeto_id`, `modulo_id` (opc.), `data`, `texto`, campos de rastreabilidade.
+**suggestions** (Marco 3, fila de aprovação do agente)
+`project_id`, `action`, `params` (jsonb), `summary`, `evidence` (jsonb), `state` (pending, approved, rejected, expired), `decided_at`. Aprovar executa a ação pelo **mesmo contexto** que a interface usa.
 
-**eventos**
-`projeto_id` (opc.), `data`, `tipo`, `texto`, `entidade` (nome), `entidade_id`, `valor_antigo` e `valor_novo` (texto opcional — melhoria sobre o original), campos de rastreabilidade. Sem chave estrangeira real em `entidade_id` (aponta para tabelas diferentes); a limpeza ao apagar o registro é feita no contexto, na mesma transação.
-
-**progresso_mensal**
-`projeto_id`, `mes` (`AAAA-MM`), `pct`. Único por (`projeto_id`, `mes`).
-
-**sugestoes** (fila de aprovação do agente)
-`projeto_id`, `acao` (ex.: criar_nota, entregar_modulo, abrir_bug, corrigir_bug, registrar_release), `parametros` (jsonb, o que seria enviado ao contexto), `resumo` (uma frase para você ler), `evidencia` (jsonb), `estado` (pendente|aprovada|rejeitada|expirada), `decidida_em`. Aprovar executa a ação pelo **mesmo contexto** que a interface manual usa, então as regras da seção 4 valem igual.
-
-**Backup**: com Postgres o arquivo `.dump` substitui o JSON do original. Opcional: manter também um "exportar JSON" para portabilidade.
-
-### Ordem sugerida de criação
-
-1. `projetos`, `repositorios`
-2. `modulos`, `releases`
-3. `bugs`, `notas`
-4. `eventos`, `progresso_mensal`
-5. `sugestoes`
+**Backup**: com Postgres o arquivo `.dump` substitui o JSON do original.
 
 ---
 
-## 14. Lista de testes das regras (escreva antes do código)
+## 14. Lista de testes (escreva antes do código)
 
-Organize por contexto. Cada item é um teste de unidade sobre a função pública que cria ou edita, com banco real (sandbox do Ecto).
+Cada item é um teste sobre a função pública do contexto, com banco real (sandbox do Ecto).
 
-**Módulos**
+**Projects**
 
-1. Marcar _entregue_ sem informar data → entrega real = hoje e % = 100.
-2. Marcar _entregue_ informando data → mantém a data informada.
-3. Marcar _em andamento_ sem início real → início real = hoje; com início já preenchido, não altera.
-4. Informar entrega real sem mexer no status → status vira _entregue_ e % = 100.
-5. Informar entrega real **junto com** outro status explícito (ex.: pausado) → respeita o status enviado.
-6. Editar um módulo já entregue não gera segundo evento de entrega.
-7. % fora de 0–100 é rejeitado.
+1. Categoria e projeto: obrigatórios, únicos, tamanho do `slug` e valores padrão.
+2. Mesmo `full_name` é recusado no mesmo projeto e aceito em outro.
+3. O mesmo commit pode ser publicado em `stage` e em `prod`.
+4. Listagens trazem só o que é do projeto, na ordem esperada.
+5. Apagar um projeto remove repositórios, deployments e itens; apagar uma categoria solta os projetos.
 
-**Bugs** 8. Criar sem abertura → abertura = hoje. 9. Marcar _corrigido_ → correção = hoje se vazia; se já houver, mantém. 10. Reabrir (corrigido → aberto) não apaga a data de correção anterior _(decisão sua: o original não define; recomendo limpar e registrar o evento "reaberto")_. 11. Severidade inválida é rejeitada.
+**Github**
 
-**Releases e notas** 12. Release sem data → hoje; evento na data da release. 13. Nota sem data → hoje; evento com trecho de até 70 caracteres. 14. Release duplicada (mesmo projeto, versão e ambiente) é rejeitada.
+6. Item novo é criado; o mesmo item atualizado continua um só.
+7. Item processado que muda volta para a fila; sem mudança, continua processado.
+8. Itens `issue`, `release` e `milestone` são aceitos.
 
-**Histórico** 15. Criar qualquer registro gera exatamente um evento de criação (exceto nota e release, que geram o seu próprio). 16. Mudança de status gera evento com "antigo → novo" e preenche `valor_antigo`/`valor_novo`. 17. Eventos de fato (início, entrega, correção) só nascem na primeira vez que o campo recebe valor. 18. Falha na criação do evento desfaz a gravação do registro (transação). 19. Apagar um registro remove seus eventos; apagar um projeto remove tudo; apagar um módulo solta bugs/notas sem apagá-los.
+**History**
 
-**Cálculos** 20. Atraso = dias entre prevista e (real ou hoje), mínimo 0; sem prevista = 0. 21. Progresso do projeto = média arredondada dos módulos; sem módulos = 0. 22. Retrato mensal: no último dia grava/atualiza o mês corrente; nos demais garante o mês anterior; ignora projeto criado depois do mês; não duplica. 23. "Hoje" respeita o fuso configurado (teste em horário próximo da meia-noite UTC).
+9. Criar um registro gera um evento de criação.
+10. Mudança de estado gera evento com valor antigo e novo, inclusive pelo upsert.
+11. Upsert sem mudança não gera evento.
+12. Falha ao gravar o evento desfaz a gravação do registro.
+13. Apagar um registro remove os eventos dele.
 
-**Relatório** 24. Cada seção usa o critério de data correto (ex.: bug entra por abertura **ou** correção). 25. Demanda sem projeto só aparece quando nenhum projeto foi filtrado. 26. CSV usa `;`, BOM e escapa aspas; seção vazia vira "Nenhum registro no período" no Markdown.
+**Cálculos e relatório**
 
-**Rastreabilidade e agente** 27. Mesma entrada com o mesmo `id_externo` enviada duas vezes não duplica (índice único + retorno idempotente). 28. Registro vindo do agente grava `origem = agente` e a evidência. 29. Aprovar uma sugestão executa a ação pelo mesmo caminho da interface (mesmas regras e mesmos eventos). 30. Rejeitar ou expirar uma sugestão não altera nenhum dado. 31. Token de API revogado é recusado; token válido não acessa telas de usuário.
+14. Atraso de milestone: mínimo zero; sem data limite, nunca atrasado.
+15. "Hoje" respeita o fuso configurado.
+16. Cada seção do relatório usa o critério de data correto.
+17. CSV usa `;`, BOM e escapa aspas.
 
-**Backup** 32. Restaurar um `.dump` recente em banco vazio reproduz contagens e integridade (teste manual, uma vez, antes de confiar no sistema).
+**Automação e backup**
+
+18. Sincronizar duas vezes não duplica nada.
+19. Rejeitar ou expirar uma sugestão não altera dados; aprovar usa o mesmo caminho da interface.
+20. Token de API revogado é recusado; token válido não acessa telas de usuário.
+21. Restaurar um `.dump` em banco vazio reproduz contagens e integridade (teste manual, uma vez).

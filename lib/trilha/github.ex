@@ -11,6 +11,29 @@ defmodule Trilha.Github do
     |> Repo.insert()
   end
 
+  def upsert_item(%Repository{} = repository, attrs) do
+    case Repo.get_by(Item,
+           repository_id: repository.id,
+           kind: attrs.kind,
+           external_id: attrs.external_id
+         ) do
+      nil ->
+        create_item(repository, attrs)
+
+      item ->
+        changeset = Item.changeset(item, attrs)
+
+        changeset =
+          if changeset.changes != %{} do
+            Ecto.Changeset.put_change(changeset, :processed_at, nil)
+          else
+            changeset
+          end
+
+        Repo.update(changeset)
+    end
+  end
+
   def get_item!(id), do: Repo.get!(Item, id)
 
   def list_items(%Repository{} = repository) do
