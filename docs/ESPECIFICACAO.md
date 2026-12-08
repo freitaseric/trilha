@@ -197,7 +197,7 @@ Estas escolhas valem até haver um motivo concreto para mudar. Revistas em 07/12
 
 | Tema         | Decisão                                                                                                                                              |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Estrutura    | Um único app Phoenix, sem umbrella. Contextos: `Projects` e `Github` (existem); `History` e `Reports` (a criar).                                      |
+| Estrutura    | Um único app Phoenix, sem umbrella. Contextos: `Projects`, `Github` e `Activities` (existem); `Reports` (a criar).                                      |
 | Nomes        | Código e banco em inglês. Textos da interface em pt-BR, sem Gettext por enquanto.                                                                     |
 | IDs          | UUID (`binary_id`). O identificador de fora fica em `external_id`.                                                                                    |
 | Listas       | `Ecto.Enum` gravado como inteiro, com `check` no banco. **Nunca renumerar** um valor já gravado; valores novos entram no fim.                         |
@@ -224,14 +224,14 @@ Premissas: todos os projetos estão no GitHub; o que chegar por fora vira issue.
 | Bug, demanda         | Issue do GitHub (`github_items`)                                                                   |
 | Release              | Release do GitHub (`github_items`); onde está rodando, `deployments`                               |
 | Módulo, marco        | Milestone do GitHub (`github_items`), quando o projeto tiver prazo                                 |
-| Histórico            | Tabela `events` (a criar)                                                                          |
+| Histórico            | Tabela `activities`                                                                          |
 | Nota de diário       | Adiada até fazer falta                                                                             |
 | Tarefa, requisito, recurso, melhoria, progresso mensal | Fora por enquanto                                                |
 
 ### Regras que continuam da seção 4
 
 - **Validação:** campos obrigatórios não podem ser vazios; texto vazio vira "sem valor"; erros voltam como lista de (campo, mensagem).
-- **Histórico:** o evento é gravado na mesma transação da mudança.
+- **Histórico:** a atividade é gravada na mesma transação da mudança, com a data do fato e quem a fez (`actor_type`, `actor_name`, `source`).
 - **Datas automáticas:** não há. As datas de abertura, fechamento e publicação vêm do GitHub.
 - **Atraso:** só para milestone com data limite: dias entre a data limite e o fechamento (ou hoje, se aberto), mínimo zero. Nunca gravado.
 
@@ -260,12 +260,16 @@ Convenções: ids `binary_id`; toda tabela tem `inserted_at` e `updated_at`; dat
 `repository_id`, `commit_sha`, `environment` (dev, stage, prod), `status` (pending, success, failure), `source` (manual, github, action, agent), `deployed_at`, `url` (opc.), `external_id` (opc.). Único por (`repository_id`, `external_id`).
 
 **github_items** (espelho do GitHub, uma linha por coisa, não por aviso)
-`repository_id`, `kind` (commit, pull_request, push, workflow_run; **a acrescentar:** issue, release, milestone), `external_id`, `title`, `author`, `state`, `url`, `payload` (jsonb), `occurred_at`, `processed_at` (vazio = ainda não analisado; volta a ficar vazio quando o item muda). Único por (`repository_id`, `kind`, `external_id`).
+`repository_id`, `kind` (commit, pull_request, push, workflow_run, issue, release, milestone), `external_id`, `title`, `author`, `state`, `url`, `payload` (jsonb), `occurred_at`, `processed_at` (vazio = ainda não analisado; volta a ficar vazio quando o item muda). Único por (`repository_id`, `kind`, `external_id`).
+
+**activities** (o histórico)
+`project_id`, `actor_type` (user, system, integration, agent), `actor_name`, `source` (web, desktop, mobile, mcp, github_actions, internal, github_webhook, github_api), `event`, `title`, `description` (opc.), `source_event_id` (opc., único por projeto e origem), `subject_type`, `subject_id`, `metadata` (jsonb), `occurred_at`.
+
+- `event`: project_created, project_updated, project_status_changed, repository_connected, deployment_succeeded, deployment_failed, github_issue_opened, github_pull_request_merged, note_created.
+- Já são gravadas: criação e mudança de projeto, repositório conectado e deployment concluído (com sucesso ou falha). As de itens do GitHub ainda faltam; `note_created` fica reservado para quando houver notas.
+- `subject_id` não tem chave estrangeira, porque aponta para tabelas diferentes. Apagar um repositório ou deployment **mantém** as atividades dele.
 
 ### Tabelas a criar
-
-**events** (desenho inicial, a fechar antes da migration)
-`project_id`, `occurred_at`, `kind`, `text`, `entity`, `entity_id`, `old_value`, `new_value`, `source`. Sem chave estrangeira em `entity_id`, que aponta para tabelas diferentes: a limpeza ao apagar o registro é feita no contexto, na mesma transação.
 
 **suggestions** (Marco 3, fila de aprovação do agente)
 `project_id`, `action`, `params` (jsonb), `summary`, `evidence` (jsonb), `state` (pending, approved, rejected, expired), `decided_at`. Aprovar executa a ação pelo **mesmo contexto** que a interface usa.
@@ -292,13 +296,13 @@ Cada item é um teste sobre a função pública do contexto, com banco real (san
 7. Item processado que muda volta para a fila; sem mudança, continua processado.
 8. Itens `issue`, `release` e `milestone` são aceitos.
 
-**History**
+**Activities**
 
-9. Criar um registro gera um evento de criação.
-10. Mudança de estado gera evento com valor antigo e novo, inclusive pelo upsert.
-11. Upsert sem mudança não gera evento.
-12. Falha ao gravar o evento desfaz a gravação do registro.
-13. Apagar um registro remove os eventos dele.
+9. Criar um projeto ou conectar um repositório gera uma atividade; deployment, só quando termina com sucesso ou falha.
+10. Mudança de status do projeto guarda o valor antigo e o novo.
+11. Upsert gera atividade para o que importa (issue aberta, pull request mesclado); sem mudança, não gera.
+12. Falha ao gravar a atividade desfaz a gravação do registro.
+13. Apagar um repositório ou deployment mantém as atividades; apagar o projeto as remove.
 
 **Cálculos e relatório**
 
