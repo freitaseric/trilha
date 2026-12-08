@@ -34,7 +34,7 @@ defmodule Trilha.ProjectTest do
   describe "projetos" do
     test "criar com slug e nome começa como planejado" do
       assert {:ok, %Project{} = project} =
-               Projects.create_project(%{slug: "1234", name: "Trilha"})
+               Projects.create_project(%{slug: "1234", name: "Trilha"}, test_execution_context())
 
       assert project.slug == "1234"
       assert project.name == "Trilha"
@@ -42,13 +42,15 @@ defmodule Trilha.ProjectTest do
     end
 
     test "slug com 5 caracteres é recusado" do
-      assert {:error, changeset} = Projects.create_project(%{slug: "12345", name: "Trilha"})
+      assert {:error, changeset} =
+               Projects.create_project(%{slug: "12345", name: "Trilha"}, test_execution_context())
 
       assert "should be at most 4 character(s)" in errors_on(changeset).slug
     end
 
     test "sem nome é recusada" do
-      assert {:error, changeset} = Projects.create_project(%{slug: "1234"})
+      assert {:error, changeset} =
+               Projects.create_project(%{slug: "1234"}, test_execution_context())
 
       assert "can't be blank" in errors_on(changeset).name
     end
@@ -57,7 +59,10 @@ defmodule Trilha.ProjectTest do
       project = project_fixture()
 
       assert {:error, changeset} =
-               Projects.create_project(%{slug: project.slug, name: "Outro nome"})
+               Projects.create_project(
+                 %{slug: project.slug, name: "Outro nome"},
+                 test_execution_context()
+               )
 
       assert "has already been taken" in errors_on(changeset).slug
     end
@@ -65,7 +70,8 @@ defmodule Trilha.ProjectTest do
     test "editar muda só o que foi enviado" do
       project = project_fixture()
 
-      assert {:ok, updated} = Projects.update_project(project, %{status: :paused})
+      assert {:ok, updated} =
+               Projects.update_project(project, %{status: :paused}, test_execution_context())
 
       assert updated.status == :paused
       assert updated.name == project.name
@@ -74,7 +80,8 @@ defmodule Trilha.ProjectTest do
     test "editar com slug longo é recusado e nada muda" do
       project = project_fixture()
 
-      assert {:error, changeset} = Projects.update_project(project, %{slug: "12345"})
+      assert {:error, changeset} =
+               Projects.update_project(project, %{slug: "12345"}, test_execution_context())
 
       assert "should be at most 4 character(s)" in errors_on(changeset).slug
       assert Repo.reload!(project).slug == project.slug
@@ -99,6 +106,95 @@ defmodule Trilha.ProjectTest do
       assert first.category.name == category.name
       assert second.name == "Beta"
     end
+
+    test "criar projeto registra atividade", %{} do
+      assert {:ok, project} =
+               Projects.create_project(
+                 %{slug: "NEW1", name: "Novo projeto"},
+                 test_execution_context()
+               )
+
+      assert [activity] = Trilha.Activities.list_activities(project)
+
+      assert activity.event == :project_created
+      assert activity.title == "Projeto criado: Novo projeto"
+      assert activity.actor_type == :system
+      assert activity.actor_name == "Test"
+      assert activity.source == :internal
+      assert activity.subject_type == "project"
+      assert activity.subject_id == project.id
+    end
+
+    test "atualizar projeto registra atividade", %{} do
+      project = project_fixture()
+
+      assert {:ok, updated} =
+               Projects.update_project(
+                 project,
+                 %{name: "Nome atualizado"},
+                 test_execution_context()
+               )
+
+      assert [activity] = activities_for_event(updated, :project_updated)
+
+      assert activity.title == "Projeto atualizado"
+      assert activity.metadata["changed_fields"] == ["name"]
+    end
+
+    test "alterar status registra atividade com valores anteriores e novos", %{} do
+      project = project_fixture()
+
+      assert {:ok, updated} =
+               Projects.update_project(
+                 project,
+                 %{status: :paused},
+                 test_execution_context()
+               )
+
+      assert [activity] =
+               activities_for_event(updated, :project_status_changed)
+
+      assert activity.metadata["previous_status"] == "planned"
+      assert activity.metadata["new_status"] == "paused"
+    end
+
+    test "atualizar projeto sem alterações não registra atividade", %{} do
+      project = project_fixture()
+
+      assert {:ok, _updated} =
+               Projects.update_project(
+                 project,
+                 %{name: project.name},
+                 test_execution_context()
+               )
+
+      assert activities_for_event(project, :project_updated) == []
+      assert activities_for_event(project, :project_status_changed) == []
+    end
+
+    test "atualização inválida não registra atividade", %{} do
+      project = project_fixture()
+
+      assert {:error, _changeset} =
+               Projects.update_project(
+                 project,
+                 %{slug: "12345"},
+                 test_execution_context()
+               )
+
+      assert activities_for(project)
+             |> Enum.reject(&(&1.event == :project_created)) == []
+    end
+
+    test "falha na atividade desfaz o projeto" do
+      context = %{test_execution_context() | actor_name: nil}
+
+      assert {:error, changeset} =
+               Projects.create_project(%{slug: "ATOM", name: "Atômico"}, context)
+
+      assert "can't be blank" in errors_on(changeset).actor_name
+      refute Repo.get_by(Project, slug: "ATOM")
+    end
   end
 
   describe "repositórios" do
@@ -106,7 +202,11 @@ defmodule Trilha.ProjectTest do
       project = project_fixture()
 
       assert {:ok, repository} =
-               Projects.create_repository(project, %{full_name: "freitaseric/trilha"})
+               Projects.create_repository(
+                 project,
+                 %{full_name: "freitaseric/trilha"},
+                 test_execution_context()
+               )
 
       assert repository.project_id == project.id
       assert repository.full_name == "freitaseric/trilha"
@@ -117,16 +217,28 @@ defmodule Trilha.ProjectTest do
       project_2 = project_fixture()
 
       assert {:ok, repository_1} =
-               Projects.create_repository(project_1, %{full_name: "freitaseric/trilha"})
+               Projects.create_repository(
+                 project_1,
+                 %{full_name: "freitaseric/trilha"},
+                 test_execution_context()
+               )
 
       assert {:ok, repository_2} =
-               Projects.create_repository(project_2, %{full_name: "freitaseric/trilha"})
+               Projects.create_repository(
+                 project_2,
+                 %{full_name: "freitaseric/trilha"},
+                 test_execution_context()
+               )
 
       assert repository_1.project_id == project_1.id
       assert repository_2.project_id == project_2.id
 
       assert {:error, changeset} =
-               Projects.create_repository(project_1, %{full_name: "freitaseric/trilha"})
+               Projects.create_repository(
+                 project_1,
+                 %{full_name: "freitaseric/trilha"},
+                 test_execution_context()
+               )
 
       assert "has already been taken" in errors_on(changeset).full_name
     end
@@ -135,9 +247,14 @@ defmodule Trilha.ProjectTest do
       project = project_fixture()
       other = project_fixture()
 
-      {:ok, _} = Projects.create_repository(project, %{full_name: "eu/web"})
-      {:ok, _} = Projects.create_repository(project, %{full_name: "eu/api"})
-      {:ok, _} = Projects.create_repository(other, %{full_name: "eu/outro"})
+      {:ok, _} =
+        Projects.create_repository(project, %{full_name: "eu/web"}, test_execution_context())
+
+      {:ok, _} =
+        Projects.create_repository(project, %{full_name: "eu/api"}, test_execution_context())
+
+      {:ok, _} =
+        Projects.create_repository(other, %{full_name: "eu/outro"}, test_execution_context())
 
       names = project |> Projects.list_repositories() |> Enum.map(& &1.full_name)
 
@@ -148,15 +265,35 @@ defmodule Trilha.ProjectTest do
   describe "deployments" do
     test "listar traz só os do projeto, o mais recente primeiro" do
       project = project_fixture()
-      {:ok, repository} = Projects.create_repository(project, %{full_name: "eu/api"})
-      {:ok, other} = Projects.create_repository(project_fixture(), %{full_name: "eu/outro"})
+
+      {:ok, repository} =
+        Projects.create_repository(project, %{full_name: "eu/api"}, test_execution_context())
+
+      {:ok, other} =
+        Projects.create_repository(
+          project_fixture(),
+          %{full_name: "eu/outro"},
+          test_execution_context()
+        )
 
       attrs = %{commit_sha: "abc", source: :manual, deployed_at: ~U[2026-12-01 10:00:00Z]}
       newer = %{attrs | deployed_at: ~U[2026-12-02 10:00:00Z]}
 
-      {:ok, _} = Projects.create_deployment(repository, Map.put(attrs, :environment, :stage))
-      {:ok, _} = Projects.create_deployment(repository, Map.put(newer, :environment, :prod))
-      {:ok, _} = Projects.create_deployment(other, attrs)
+      {:ok, _} =
+        Projects.create_deployment(
+          repository,
+          Map.put(attrs, :environment, :stage),
+          test_execution_context()
+        )
+
+      {:ok, _} =
+        Projects.create_deployment(
+          repository,
+          Map.put(newer, :environment, :prod),
+          test_execution_context()
+        )
+
+      {:ok, _} = Projects.create_deployment(other, attrs, test_execution_context())
 
       assert [first, second] = Projects.list_deployments(project)
 
@@ -164,5 +301,182 @@ defmodule Trilha.ProjectTest do
       assert second.environment == :stage
       assert first.repository.full_name == "eu/api"
     end
+
+    test "deployment pendente não registra atividade" do
+      project = project_fixture()
+
+      {:ok, repository} =
+        Projects.create_repository(
+          project,
+          %{full_name: "eu/api"},
+          test_execution_context()
+        )
+
+      assert {:ok, deployment} =
+               Projects.create_deployment(
+                 repository,
+                 %{
+                   commit_sha: "abc123",
+                   source: :manual,
+                   environment: :prod,
+                   status: :pending,
+                   deployed_at: ~U[2026-12-07 10:00:00Z]
+                 },
+                 test_execution_context()
+               )
+
+      assert deployment.status == :pending
+      assert activities_for_event(project, :deployment_succeeded) == []
+      assert activities_for_event(project, :deployment_failed) == []
+    end
+
+    test "deployment bem-sucedido registra atividade" do
+      project = project_fixture()
+
+      {:ok, repository} =
+        Projects.create_repository(
+          project,
+          %{full_name: "eu/api"},
+          test_execution_context()
+        )
+
+      assert {:ok, deployment} =
+               Projects.create_deployment(
+                 repository,
+                 %{
+                   commit_sha: "abc123",
+                   source: :manual,
+                   environment: :prod,
+                   status: :success,
+                   deployed_at: ~U[2026-12-07 10:00:00Z]
+                 },
+                 test_execution_context()
+               )
+
+      assert [activity] =
+               activities_for_event(project, :deployment_succeeded)
+
+      assert activity.event == :deployment_succeeded
+      assert activity.subject_type == "deployment"
+      assert activity.subject_id == deployment.id
+      assert activity.metadata["commit_sha"] == "abc123"
+    end
+
+    test "deployment com falha registra atividade" do
+      project = project_fixture()
+
+      {:ok, repository} =
+        Projects.create_repository(
+          project,
+          %{full_name: "eu/api"},
+          test_execution_context()
+        )
+
+      assert {:ok, deployment} =
+               Projects.create_deployment(
+                 repository,
+                 %{
+                   commit_sha: "abc123",
+                   source: :manual,
+                   environment: :prod,
+                   status: :failure,
+                   deployed_at: ~U[2026-12-07 10:00:00Z]
+                 },
+                 test_execution_context()
+               )
+
+      assert [activity] =
+               activities_for_event(project, :deployment_failed)
+
+      assert activity.event == :deployment_failed
+      assert activity.subject_id == deployment.id
+    end
+
+    test "alterar deployment de pendente para sucesso registra atividade" do
+      project = project_fixture()
+
+      {:ok, repository} =
+        Projects.create_repository(
+          project,
+          %{full_name: "eu/api"},
+          test_execution_context()
+        )
+
+      {:ok, deployment} =
+        Projects.create_deployment(
+          repository,
+          %{
+            commit_sha: "abc123",
+            source: :manual,
+            environment: :prod,
+            status: :pending,
+            deployed_at: ~U[2026-12-07 10:00:00Z]
+          },
+          test_execution_context()
+        )
+
+      assert {:ok, updated} =
+               Projects.update_deployment(
+                 deployment,
+                 %{status: :success},
+                 test_execution_context()
+               )
+
+      assert updated.status == :success
+
+      assert [activity] =
+               project
+               |> Trilha.Activities.list_activities()
+               |> Enum.filter(&(&1.event == :deployment_succeeded))
+
+      assert activity.subject_id == deployment.id
+    end
+
+    test "atualizar URL de deployment sem mudar status não duplica atividade" do
+      project = project_fixture()
+
+      {:ok, repository} =
+        Projects.create_repository(
+          project,
+          %{full_name: "eu/api"},
+          test_execution_context()
+        )
+
+      {:ok, deployment} =
+        Projects.create_deployment(
+          repository,
+          %{
+            commit_sha: "abc123",
+            source: :manual,
+            environment: :prod,
+            status: :success,
+            url: "https://old.example.com",
+            deployed_at: ~U[2026-12-07 10:00:00Z]
+          },
+          test_execution_context()
+        )
+
+      assert {:ok, _updated} =
+               Projects.update_deployment(
+                 deployment,
+                 %{url: "https://new.example.com"},
+                 test_execution_context()
+               )
+
+      activities = activities_for_event(project, :deployment_succeeded)
+
+      assert length(activities) == 1
+      assert hd(activities).event == :deployment_succeeded
+    end
+  end
+
+  defp activities_for(project) do
+    Trilha.Activities.list_activities(project)
+  end
+
+  defp activities_for_event(project, event) do
+    project
+    |> activities_for()
+    |> Enum.filter(&(&1.event == event))
   end
 end

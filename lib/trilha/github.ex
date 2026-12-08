@@ -12,25 +12,23 @@ defmodule Trilha.Github do
   end
 
   def upsert_item(%Repository{} = repository, attrs) do
-    case Repo.get_by(Item,
-           repository_id: repository.id,
-           kind: attrs.kind,
-           external_id: attrs.external_id
-         ) do
-      nil ->
-        create_item(repository, attrs)
+    changeset =
+      %Item{repository_id: repository.id}
+      |> Item.changeset(attrs)
 
-      item ->
-        changeset = Item.changeset(item, attrs)
+    kind = Ecto.Changeset.get_field(changeset, :kind)
+    external_id = Ecto.Changeset.get_field(changeset, :external_id)
 
-        changeset =
-          if changeset.changes != %{} do
-            Ecto.Changeset.put_change(changeset, :processed_at, nil)
-          else
-            changeset
-          end
+    with {:ok, _item} <-
+           Repo.insert(changeset,
+             on_conflict: on_conflict_query(),
+             conflict_target: [:repository_id, :kind, :external_id],
+             allow_stale: true
+           ) do
+      item =
+        Repo.get_by!(Item, repository_id: repository.id, kind: kind, external_id: external_id)
 
-        Repo.update(changeset)
+      {:ok, item}
     end
   end
 
@@ -51,5 +49,41 @@ defmodule Trilha.Github do
 
   def delete_item(%Item{} = item) do
     Repo.delete(item)
+  end
+
+  defp on_conflict_query do
+    from item in Item,
+      where:
+        fragment(
+          """
+          ROW(?, ?, ?, ?, ?, ?) IS DISTINCT FROM
+          ROW(
+            EXCLUDED.title,
+            EXCLUDED.author,
+            EXCLUDED.state,
+            EXCLUDED.url,
+            EXCLUDED.payload,
+            EXCLUDED.occurred_at
+          )
+          """,
+          item.title,
+          item.author,
+          item.state,
+          item.url,
+          item.payload,
+          item.occurred_at
+        ),
+      update: [
+        set: [
+          title: fragment("EXCLUDED.title"),
+          author: fragment("EXCLUDED.author"),
+          state: fragment("EXCLUDED.state"),
+          url: fragment("EXCLUDED.url"),
+          payload: fragment("EXCLUDED.payload"),
+          occurred_at: fragment("EXCLUDED.occurred_at"),
+          processed_at: nil,
+          updated_at: fragment("EXCLUDED.updated_at")
+        ]
+      ]
   end
 end

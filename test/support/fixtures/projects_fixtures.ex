@@ -1,6 +1,14 @@
 defmodule Trilha.ProjectsFixtures do
   alias Trilha.Projects
 
+  def test_execution_context do
+    %{
+      actor_type: :system,
+      actor_name: "Test",
+      source: :internal
+    }
+  end
+
   def category_fixture(attrs \\ %{}) do
     {:ok, category} =
       attrs
@@ -17,7 +25,7 @@ defmodule Trilha.ProjectsFixtures do
         slug: "P#{rem(System.unique_integer([:positive]), 1000)}",
         name: "Projeto #{System.unique_integer([:positive])}"
       })
-      |> Projects.create_project()
+      |> then(&Projects.create_project(&1, test_execution_context()))
 
     project
   end

@@ -14,7 +14,13 @@ defmodule Trilha.GithubTest do
   }
 
   setup do
-    {:ok, repository} = Projects.create_repository(project_fixture(), %{full_name: "eu/api"})
+    {:ok, repository} =
+      Projects.create_repository(
+        project_fixture(),
+        %{full_name: "eu/api"},
+        test_execution_context()
+      )
+
     %{repository: repository}
   end
 

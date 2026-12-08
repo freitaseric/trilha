@@ -1,7 +1,10 @@
 defmodule Trilha.Projects do
   import Ecto.Query
 
+  alias Ecto.Multi
+
   alias Trilha.Repo
+  alias Trilha.Activities
   alias Trilha.Projects.Category
   alias Trilha.Projects.Project
   alias Trilha.Projects.Repository
@@ -25,14 +28,37 @@ defmodule Trilha.Projects do
     |> Repo.update()
   end
 
-  def delete_category(%Category{} = category), do: Repo.delete(category)
+  def delete_category(%Category{} = category) do
+    Repo.delete(category)
+  end
 
   # Projects
 
-  def create_project(attrs) do
-    %Project{}
-    |> Project.changeset(attrs)
-    |> Repo.insert()
+  def create_project(attrs, execution_context) do
+    changeset = Project.changeset(%Project{}, attrs)
+
+    multi =
+      Multi.new()
+      |> Multi.insert(:project, changeset)
+      |> Multi.insert(:activity, fn %{project: project} ->
+        Activities.activity_changeset(
+          project,
+          %{
+            event: :project_created,
+            title: "Projeto criado: #{project.name}",
+            description: project.description,
+            subject_type: "project",
+            subject_id: project.id,
+            metadata: %{
+              "name" => project.name,
+              "slug" => project.slug
+            }
+          },
+          execution_context
+        )
+      end)
+
+    transact_with_result(multi, :project)
   end
 
   def get_project!(id), do: Repo.get!(Project, id)
@@ -44,20 +70,102 @@ defmodule Trilha.Projects do
     |> Repo.all()
   end
 
-  def update_project(%Project{} = project, attrs) do
-    project
-    |> Project.changeset(attrs)
-    |> Repo.update()
+  def update_project(%Project{} = project, attrs, execution_context) do
+    changeset = Project.changeset(project, attrs)
+
+    cond do
+      not changeset.valid? ->
+        Repo.update(changeset)
+
+      map_size(changeset.changes) == 0 ->
+        Repo.update(changeset)
+
+      true ->
+        status_changed? = Map.has_key?(changeset.changes, :status)
+
+        event =
+          if status_changed? do
+            :project_status_changed
+          else
+            :project_updated
+          end
+
+        activity_attrs =
+          if status_changed? do
+            new_status = Ecto.Changeset.get_change(changeset, :status)
+
+            %{
+              event: event,
+              title: "Status do projeto alterado",
+              description: "#{project.status} → #{new_status}",
+              subject_type: "project",
+              subject_id: project.id,
+              metadata: %{
+                "previous_status" => to_string(project.status),
+                "new_status" => to_string(new_status)
+              }
+            }
+          else
+            %{
+              event: event,
+              title: "Projeto atualizado",
+              subject_type: "project",
+              subject_id: project.id,
+              metadata: %{
+                "changed_fields" =>
+                  changeset.changes
+                  |> Map.keys()
+                  |> Enum.map(&to_string/1)
+              }
+            }
+          end
+
+        multi =
+          Multi.new()
+          |> Multi.update(:project, changeset)
+          |> Multi.insert(:activity, fn %{project: updated_project} ->
+            Activities.activity_changeset(
+              updated_project,
+              activity_attrs,
+              execution_context
+            )
+          end)
+
+        transact_with_result(multi, :project)
+    end
   end
 
-  def delete_project(%Project{} = project), do: Repo.delete(project)
+  def delete_project(%Project{} = project) do
+    Repo.delete(project)
+  end
 
   # Repositories
 
-  def create_repository(%Project{} = project, attrs) do
-    %Repository{project_id: project.id}
-    |> Repository.changeset(attrs)
-    |> Repo.insert()
+  def create_repository(%Project{} = project, attrs, execution_context) do
+    changeset = Repository.changeset(%Repository{project_id: project.id}, attrs)
+
+    multi =
+      Multi.new()
+      |> Multi.insert(:repository, changeset)
+      |> Multi.insert(:activity, fn %{repository: repository} ->
+        Activities.activity_changeset(
+          project,
+          %{
+            event: :repository_connected,
+            title: "Repositório conectado",
+            description: repository.full_name,
+            subject_type: "repository",
+            subject_id: repository.id,
+            metadata: %{
+              "full_name" => repository.full_name,
+              "default_branch" => repository.default_branch
+            }
+          },
+          execution_context
+        )
+      end)
+
+    transact_with_result(multi, :repository)
   end
 
   def get_repository!(id), do: Repo.get!(Repository, id)
@@ -81,10 +189,25 @@ defmodule Trilha.Projects do
 
   # Deployments
 
-  def create_deployment(%Repository{} = repository, attrs) do
-    %Deployment{repository_id: repository.id}
-    |> Deployment.changeset(attrs)
-    |> Repo.insert()
+  def create_deployment(
+        %Repository{} = repository,
+        attrs,
+        execution_context
+      ) do
+    changeset =
+      Deployment.changeset(
+        %Deployment{repository_id: repository.id},
+        attrs
+      )
+
+    multi =
+      Multi.new()
+      |> Multi.insert(:deployment, changeset)
+      |> Multi.run(:activity, fn repo, %{deployment: deployment} ->
+        record_deployment_activity(repo, deployment, execution_context)
+      end)
+
+    transact_with_result(multi, :deployment)
   end
 
   def get_deployment!(id), do: Repo.get!(Deployment, id)
@@ -97,13 +220,88 @@ defmodule Trilha.Projects do
     |> Repo.all()
   end
 
-  def update_deployment(%Deployment{} = deployment, attrs) do
-    deployment
-    |> Deployment.changeset(attrs)
-    |> Repo.update()
+  def update_deployment(
+        %Deployment{} = deployment,
+        attrs,
+        execution_context
+      ) do
+    changeset = Deployment.changeset(deployment, attrs)
+
+    new_status = Ecto.Changeset.get_field(changeset, :status)
+
+    status_changed? = new_status != deployment.status
+
+    multi =
+      Multi.new()
+      |> Multi.update(:deployment, changeset)
+      |> Multi.run(:activity, fn repo, %{deployment: updated_deployment} ->
+        if status_changed? do
+          record_deployment_activity(
+            repo,
+            updated_deployment,
+            execution_context
+          )
+        else
+          {:ok, nil}
+        end
+      end)
+
+    transact_with_result(multi, :deployment)
   end
 
   def delete_deployment(%Deployment{} = deployment) do
     Repo.delete(deployment)
+  end
+
+  # Private helpers
+
+  defp record_deployment_activity(repo, deployment, execution_context) do
+    event =
+      case deployment.status do
+        :success -> :deployment_succeeded
+        :failure -> :deployment_failed
+        :pending -> nil
+      end
+
+    if event do
+      repository = repo.get!(Repository, deployment.repository_id)
+      project = repo.get!(Project, repository.project_id)
+
+      attrs = %{
+        event: event,
+        title:
+          if(event == :deployment_succeeded,
+            do: "Deploy realizado com sucesso",
+            else: "Deploy falhou"
+          ),
+        description: deployment.url,
+        subject_type: "deployment",
+        subject_id: deployment.id,
+        metadata: %{
+          "commit_sha" => deployment.commit_sha,
+          "environment" => to_string(deployment.environment),
+          "deployment_source" => to_string(deployment.source),
+          "status" => to_string(deployment.status),
+          "url" => deployment.url,
+          "external_id" => deployment.external_id
+        }
+      }
+
+      project
+      |> Activities.activity_changeset(attrs, execution_context)
+      |> repo.insert()
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp transact_with_result(multi, result_key) do
+    case Repo.transaction(multi) do
+      {:ok, changes} ->
+        {:ok, Map.fetch!(changes, result_key)}
+
+      {:error, _operation, reason, _changes} ->
+        {:error, reason}
+    end
   end
 end
