@@ -17,7 +17,7 @@ defmodule Trilha.Github.Item do
         pull_request: 1,
         push: 2,
         workflow_run: 3,
-        issues: 4,
+        issue: 4,
         release: 5,
         milestone: 6
       ]
