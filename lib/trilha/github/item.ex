@@ -10,7 +10,18 @@ defmodule Trilha.Github.Item do
     field :author, :string
     field :state, :string
     field :url, :string
-    field :kind, Ecto.Enum, values: [commit: 0, pull_request: 1, push: 2, workflow_run: 3]
+
+    field :kind, Ecto.Enum,
+      values: [
+        commit: 0,
+        pull_request: 1,
+        push: 2,
+        workflow_run: 3,
+        issues: 4,
+        release: 5,
+        milestone: 6
+      ]
+
     field :payload, :map
     field :occurred_at, :utc_datetime
     field :processed_at, :utc_datetime
