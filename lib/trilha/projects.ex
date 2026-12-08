@@ -90,6 +90,8 @@ defmodule Trilha.Projects do
             :project_updated
           end
 
+        changed_fields = changeset.changes |> Map.keys() |> Enum.map(&to_string/1)
+
         activity_attrs =
           if status_changed? do
             new_status = Ecto.Changeset.get_change(changeset, :status)
@@ -102,7 +104,8 @@ defmodule Trilha.Projects do
               subject_id: project.id,
               metadata: %{
                 "previous_status" => to_string(project.status),
-                "new_status" => to_string(new_status)
+                "new_status" => to_string(new_status),
+                "changed_fields" => changed_fields
               }
             }
           else
@@ -111,12 +114,7 @@ defmodule Trilha.Projects do
               title: "Projeto atualizado",
               subject_type: "project",
               subject_id: project.id,
-              metadata: %{
-                "changed_fields" =>
-                  changeset.changes
-                  |> Map.keys()
-                  |> Enum.map(&to_string/1)
-              }
+              metadata: %{"changed_fields" => changed_fields}
             }
           end
 

@@ -158,6 +158,21 @@ defmodule Trilha.ProjectTest do
       assert activity.metadata["new_status"] == "paused"
     end
 
+    test "mudar status e nome juntos registra os dois campos" do
+      project = project_fixture()
+
+      assert {:ok, updated} =
+               Projects.update_project(
+                 project,
+                 %{status: :paused, name: "Outro nome"},
+                 test_execution_context()
+               )
+
+      assert [activity] = activities_for_event(updated, :project_status_changed)
+
+      assert Enum.sort(activity.metadata["changed_fields"]) == ["name", "status"]
+    end
+
     test "atualizar projeto sem alterações não registra atividade", %{} do
       project = project_fixture()
 
