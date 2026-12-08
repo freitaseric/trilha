@@ -2,7 +2,9 @@ defmodule Trilha.Github do
   import Ecto.Query
 
   alias Trilha.Repo
+  alias Trilha.Activities
   alias Trilha.Github.Item
+  alias Trilha.Projects.Project
   alias Trilha.Projects.Repository
 
   def create_item(%Repository{} = repository, attrs) do
@@ -11,7 +13,7 @@ defmodule Trilha.Github do
     |> Repo.insert()
   end
 
-  def upsert_item(%Repository{} = repository, attrs) do
+  def upsert_item(%Repository{} = repository, attrs, execution_context) do
     changeset =
       %Item{repository_id: repository.id}
       |> Item.changeset(attrs)
@@ -19,17 +21,23 @@ defmodule Trilha.Github do
     kind = Ecto.Changeset.get_field(changeset, :kind)
     external_id = Ecto.Changeset.get_field(changeset, :external_id)
 
-    with {:ok, _item} <-
-           Repo.insert(changeset,
-             on_conflict: on_conflict_query(),
-             conflict_target: [:repository_id, :kind, :external_id],
-             allow_stale: true
-           ) do
-      item =
-        Repo.get_by!(Item, repository_id: repository.id, kind: kind, external_id: external_id)
-
-      {:ok, item}
-    end
+    Repo.transact(fn ->
+      with {:ok, _item} <-
+             Repo.insert(changeset,
+               on_conflict: on_conflict_query(),
+               conflict_target: [:repository_id, :kind, :external_id],
+               allow_stale: true
+             ),
+           item =
+             Repo.get_by!(Item,
+               repository_id: repository.id,
+               kind: kind,
+               external_id: external_id
+             ),
+           {:ok, _activity} <- record_activity(repository, item, execution_context) do
+        {:ok, item}
+      end
+    end)
   end
 
   def get_item!(id), do: Repo.get!(Item, id)
@@ -50,6 +58,41 @@ defmodule Trilha.Github do
   def delete_item(%Item{} = item) do
     Repo.delete(item)
   end
+
+  # Cada fato é registrado só uma vez por item. O upsert trava a linha do item
+  # até o fim da transação, então duas sincronizações ao mesmo tempo não duplicam.
+  defp record_activity(repository, item, execution_context) do
+    with {event, label} <- activity_event(item),
+         false <- Activities.recorded?("github_item", item.id, event) do
+      attrs = %{
+        event: event,
+        title: "#{label}: #{item.title || item.external_id}",
+        description: item.url,
+        subject_type: "github_item",
+        subject_id: item.id,
+        occurred_at: item.occurred_at,
+        metadata: %{
+          "repository" => repository.full_name,
+          "external_id" => item.external_id,
+          "author" => item.author
+        }
+      }
+
+      Project
+      |> Repo.get!(repository.project_id)
+      |> Activities.create_activity(attrs, execution_context)
+    else
+      _nothing_to_record -> {:ok, nil}
+    end
+  end
+
+  defp activity_event(%Item{kind: :issue, state: "open"}),
+    do: {:github_issue_opened, "Issue aberta"}
+
+  defp activity_event(%Item{kind: :pull_request, state: "merged"}),
+    do: {:github_pull_request_merged, "Pull request mesclado"}
+
+  defp activity_event(%Item{}), do: nil
 
   defp on_conflict_query do
     from item in Item,

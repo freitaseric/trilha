@@ -202,7 +202,7 @@ Estas escolhas valem até haver um motivo concreto para mudar. Revistas em 07/12
 | IDs          | UUID (`binary_id`). O identificador de fora fica em `external_id`.                                                                                    |
 | Listas       | `Ecto.Enum` gravado como inteiro, com `check` no banco. **Nunca renumerar** um valor já gravado; valores novos entram no fim.                         |
 | Datas        | Tipo `date` para dias; instantes em `utc_datetime`, exibidos no fuso configurado. Dia "de hoje" calculado no fuso configurado, nunca em UTC.          |
-| Entrada      | Tudo o que vem do GitHub entra por `Github.upsert_item/2`, seja qual for a fonte.                                                                     |
+| Entrada      | Tudo o que vem do GitHub entra por `Github.upsert_item/3`, seja qual for a fonte.                                                                     |
 | Sincronização | Consulta periódica à API do GitHub primeiro, porque o servidor só escuta na VPN. Webhooks e Actions ficam para depois e usam a mesma entrada.        |
 | Jobs         | Oban: sincronização, rotina do agente e backup.                                                                                                       |
 | Interface    | LiveView + Tailwind do gerador. Sem biblioteca de componentes.                                                                                        |
@@ -266,7 +266,7 @@ Convenções: ids `binary_id`; toda tabela tem `inserted_at` e `updated_at`; dat
 `project_id`, `actor_type` (user, system, integration, agent), `actor_name`, `source` (web, desktop, mobile, mcp, github_actions, internal, github_webhook, github_api), `event`, `title`, `description` (opc.), `source_event_id` (opc., único por projeto e origem), `subject_type`, `subject_id`, `metadata` (jsonb), `occurred_at`.
 
 - `event`: project_created, project_updated, project_status_changed, repository_connected, deployment_succeeded, deployment_failed, github_issue_opened, github_pull_request_merged, note_created.
-- Já são gravadas: criação e mudança de projeto, repositório conectado e deployment concluído (com sucesso ou falha). As de itens do GitHub ainda faltam; `note_created` fica reservado para quando houver notas.
+- Já são gravadas: criação e mudança de projeto, repositório conectado e deployment concluído (com sucesso ou falha). Do GitHub: issue aberta (`state` "open") e pull request mesclado (`state` "merged"), uma vez por item, com o `occurred_at` do item; quem sincronizar precisa enviar "merged" nos pull requests mesclados. `note_created` fica reservado para quando houver notas.
 - `subject_id` não tem chave estrangeira, porque aponta para tabelas diferentes. Apagar um repositório ou deployment **mantém** as atividades dele.
 
 ### Tabelas a criar

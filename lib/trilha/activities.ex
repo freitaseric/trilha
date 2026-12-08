@@ -42,6 +42,12 @@ defmodule Trilha.Activities do
     |> Repo.all()
   end
 
+  def recorded?(subject_type, subject_id, event) do
+    Activity
+    |> where(subject_type: ^subject_type, subject_id: ^subject_id, event: ^event)
+    |> Repo.exists?()
+  end
+
   def get_activity!(%Project{} = project, id) do
     Activity
     |> where(project_id: ^project.id)

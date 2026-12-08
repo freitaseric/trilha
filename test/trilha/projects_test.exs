@@ -3,9 +3,13 @@ defmodule Trilha.ProjectTest do
 
   import Trilha.ProjectsFixtures
 
+  alias Trilha.Github
+  alias Trilha.Github.Item
   alias Trilha.Projects
   alias Trilha.Projects.Category
+  alias Trilha.Projects.Deployment
   alias Trilha.Projects.Project
+  alias Trilha.Projects.Repository
 
   describe "categorias" do
     test "criar só com o nome usa a cor e o ícone padrão" do
@@ -28,6 +32,26 @@ defmodule Trilha.ProjectTest do
       assert {:error, changeset} = Projects.create_category(%{name: category.name})
 
       assert "has already been taken" in errors_on(changeset).name
+    end
+
+    test "buscar, listar e editar" do
+      category = category_fixture()
+
+      assert Projects.get_category!(category.id).name == category.name
+      assert [%Category{}] = Projects.list_categories()
+
+      assert {:ok, updated} = Projects.update_category(category, %{color: "#FF0000"})
+      assert updated.color == "#FF0000"
+      assert updated.name == category.name
+    end
+
+    test "excluir deixa os projetos sem categoria" do
+      category = category_fixture()
+      project = project_fixture(%{category_id: category.id})
+
+      assert {:ok, _} = Projects.delete_category(category)
+
+      assert Projects.get_project!(project.id).category_id == nil
     end
   end
 
@@ -483,6 +507,70 @@ defmodule Trilha.ProjectTest do
 
       assert length(activities) == 1
       assert hd(activities).event == :deployment_succeeded
+    end
+  end
+
+  describe "exclusões e CRUD" do
+    setup do
+      project = project_fixture()
+
+      {:ok, repository} =
+        Projects.create_repository(project, %{full_name: "eu/api"}, test_execution_context())
+
+      {:ok, deployment} =
+        Projects.create_deployment(
+          repository,
+          %{
+            commit_sha: "abc123",
+            source: :manual,
+            status: :success,
+            deployed_at: ~U[2026-12-07 10:00:00Z]
+          },
+          test_execution_context()
+        )
+
+      %{project: project, repository: repository, deployment: deployment}
+    end
+
+    test "buscar e editar repositório", %{repository: repository} do
+      assert Projects.get_repository!(repository.id).full_name == "eu/api"
+
+      assert {:ok, updated} = Projects.update_repository(repository, %{default_branch: "main"})
+      assert updated.default_branch == "main"
+    end
+
+    test "excluir deployment mantém as atividades", %{project: project, deployment: deployment} do
+      assert Projects.get_deployment!(deployment.id).commit_sha == "abc123"
+
+      assert {:ok, _} = Projects.delete_deployment(deployment)
+
+      assert_raise Ecto.NoResultsError, fn -> Projects.get_deployment!(deployment.id) end
+      assert [_] = activities_for_event(project, :deployment_succeeded)
+    end
+
+    test "excluir repositório remove deployments e mantém as atividades", context do
+      assert {:ok, _} = Projects.delete_repository(context.repository)
+
+      assert Projects.list_repositories(context.project) == []
+      assert Repo.get(Deployment, context.deployment.id) == nil
+      assert [_] = activities_for_event(context.project, :repository_connected)
+      assert [_] = activities_for_event(context.project, :deployment_succeeded)
+    end
+
+    test "excluir projeto remove repositórios, deployments, itens e atividades", context do
+      {:ok, item} =
+        Github.create_item(context.repository, %{
+          kind: :commit,
+          external_id: "abc123",
+          occurred_at: ~U[2026-12-07 10:00:00Z]
+        })
+
+      assert {:ok, _} = Projects.delete_project(context.project)
+
+      assert Repo.get(Repository, context.repository.id) == nil
+      assert Repo.get(Deployment, context.deployment.id) == nil
+      assert Repo.get(Item, item.id) == nil
+      assert activities_for(context.project) == []
     end
   end
 
