@@ -12,6 +12,9 @@ defmodule TrilhaWeb.Router do
 
   pipeline :api do
     plug :accepts, ["json"]
+  end
+
+  pipeline :actor do
     plug TrilhaWeb.Plugs.ExecutionContext
   end
 
@@ -21,31 +24,36 @@ defmodule TrilhaWeb.Router do
     get "/", PageController, :home
   end
 
+  # Rotas que não gravam histórico: não pedem identificação de quem chama.
   scope "/api", TrilhaWeb.Api do
     pipe_through :api
 
-    resources "/categories", CategoryController, only: [:create, :update, :delete]
+    get "/data", DataController, :show
 
-    resources "/projects", ProjectController, only: [:create, :update, :delete] do
+    resources "/categories", CategoryController, only: [:create, :update, :delete]
+    resources "/projects", ProjectController, only: [:delete]
+    resources "/repositories", RepositoryController, only: [:update, :delete]
+    resources "/deployments", DeploymentController, only: [:delete]
+    resources "/items", ItemController, only: [:delete]
+  end
+
+  # Rotas que gravam histórico: exigem os headers de autoria.
+  scope "/api", TrilhaWeb.Api do
+    pipe_through [:api, :actor]
+
+    resources "/projects", ProjectController, only: [:create, :update] do
       resources "/repositories", RepositoryController, only: [:create]
     end
 
-    resources "/repositories", RepositoryController, only: [:update, :delete] do
+    resources "/repositories", RepositoryController, only: [] do
       resources "/deployments", DeploymentController, only: [:create]
       resources "/items", ItemController, only: [:create]
     end
 
-    resources "/deployments", DeploymentController, only: [:update, :delete]
-
-    resources "/items", ItemController, only: [:delete]
+    resources "/deployments", DeploymentController, only: [:update]
   end
 
   if Application.compile_env(:trilha, :dev_routes) do
-    # If you want to use the LiveDashboard in production, you should put
-    # it behind authentication and allow only admins to access it.
-    # If your application does not have an admins-only section yet,
-    # you can use Plug.BasicAuth to set up some basic authentication
-    # as long as you are also using SSL (which you should anyway).
     import Phoenix.LiveDashboard.Router
 
     scope "/dev" do

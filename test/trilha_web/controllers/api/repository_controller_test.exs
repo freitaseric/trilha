@@ -251,19 +251,26 @@ defmodule TrilhaWeb.Api.RepositoryControllerTest do
     end
   end
 
-  test "sem os headers de autoria nenhuma rota de repositório responde", %{project: project} do
-    repository = repository_fixture(project)
-    conn = build_conn()
+  describe "identificação de quem chama" do
+    test "criar, que grava histórico, exige os headers de autoria", %{project: project} do
+      conn =
+        post(build_conn(), ~p"/api/projects/#{project}/repositories",
+          repository: %{full_name: "eu/x"}
+        )
 
-    assert conn
-           |> post(~p"/api/projects/#{project}/repositories", repository: %{full_name: "eu/x"})
-           |> json_response(400)
+      assert json_response(conn, 400)
+      assert Projects.list_repositories(project) == []
+    end
 
-    assert conn
-           |> patch(~p"/api/repositories/#{repository}", repository: %{default_branch: "main"})
-           |> json_response(400)
+    test "editar e excluir funcionam sem os headers", %{project: project} do
+      repository = repository_fixture(project)
+      conn = build_conn()
 
-    assert conn |> delete(~p"/api/repositories/#{repository}") |> json_response(400)
-    assert [_] = Projects.list_repositories(project)
+      assert conn
+             |> patch(~p"/api/repositories/#{repository}", repository: %{default_branch: "main"})
+             |> json_response(200)
+
+      assert conn |> delete(~p"/api/repositories/#{repository}") |> response(204)
+    end
   end
 end

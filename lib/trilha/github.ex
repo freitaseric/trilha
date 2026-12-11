@@ -49,6 +49,12 @@ defmodule Trilha.Github do
     |> Repo.all()
   end
 
+  def list_all_items() do
+    Item
+    |> order_by(desc: :occurred_at)
+    |> Repo.all()
+  end
+
   def update_item(%Item{} = item, attrs) do
     item
     |> Item.changeset(attrs)
@@ -59,8 +65,6 @@ defmodule Trilha.Github do
     Repo.delete(item)
   end
 
-  # Cada fato é registrado só uma vez por item. O upsert trava a linha do item
-  # até o fim da transação, então duas sincronizações ao mesmo tempo não duplicam.
   defp record_activity(repository, item, execution_context) do
     with {event, label} <- activity_event(item),
          false <- Activities.recorded?("github_item", item.id, event) do

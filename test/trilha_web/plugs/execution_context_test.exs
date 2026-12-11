@@ -91,23 +91,36 @@ defmodule TrilhaWeb.Plugs.ExecutionContextTest do
   end
 
   describe "no pipeline da API" do
-    test "pedido sem headers não chega ao controller", %{conn: conn} do
-      conn = post(conn, ~p"/api/categories", category: %{name: "Pessoal"})
+    test "rota que grava histórico, sem headers, não chega ao controller", %{conn: conn} do
+      conn = post(conn, ~p"/api/projects", project: %{slug: "TRL", name: "Trilha"})
 
       assert %{"message" => _} = json_response(conn, 400)
-      assert Projects.list_categories() == []
+      assert Projects.list_projects() == []
     end
 
-    test "header inválido também barra rotas de edição e exclusão", %{conn: conn} do
-      category = category_fixture()
+    test "header inválido também barra a edição de projeto", %{conn: conn} do
+      project = Trilha.ProjectsFixtures.project_fixture()
       conn = with_headers(conn, %{"x-source" => "pombo"})
 
       assert conn
-             |> patch(~p"/api/categories/#{category}", category: %{color: "#FF0000"})
+             |> patch(~p"/api/projects/#{project}", project: %{name: "Outro nome"})
              |> json_response(400)
 
-      assert conn |> delete(~p"/api/categories/#{category}") |> json_response(400)
-      assert Projects.get_category!(category.id).color == category.color
+      assert Projects.get_project!(project.id).name == project.name
+    end
+
+    test "rotas que não gravam histórico funcionam sem headers", %{conn: conn} do
+      category = category_fixture()
+
+      assert conn
+             |> post(~p"/api/categories", category: %{name: "Pessoal"})
+             |> json_response(201)
+
+      assert conn
+             |> patch(~p"/api/categories/#{category}", category: %{color: "#FF0000"})
+             |> json_response(200)
+
+      assert conn |> delete(~p"/api/categories/#{category}") |> response(204)
     end
   end
 

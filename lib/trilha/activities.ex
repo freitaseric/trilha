@@ -42,6 +42,12 @@ defmodule Trilha.Activities do
     |> Repo.all()
   end
 
+  def list_all_activities() do
+    Activity
+    |> order_by(desc: :occurred_at, desc: :inserted_at, desc: :id)
+    |> Repo.all()
+  end
+
   def recorded?(subject_type, subject_id, event) do
     Activity
     |> where(subject_type: ^subject_type, subject_id: ^subject_id, event: ^event)

@@ -175,6 +175,13 @@ defmodule Trilha.Projects do
     |> Repo.all()
   end
 
+  def list_all_repositories() do
+    Repository
+    |> order_by(:full_name)
+    |> preload(:project)
+    |> Repo.all()
+  end
+
   def update_repository(%Repository{} = repository, attrs) do
     repository
     |> Repository.changeset(attrs)
@@ -213,6 +220,13 @@ defmodule Trilha.Projects do
   def list_deployments(%Project{} = project) do
     project
     |> Ecto.assoc(:deployments)
+    |> order_by(desc: :deployed_at)
+    |> preload(:repository)
+    |> Repo.all()
+  end
+
+  def list_all_deployments() do
+    Deployment
     |> order_by(desc: :deployed_at)
     |> preload(:repository)
     |> Repo.all()

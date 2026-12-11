@@ -287,12 +287,17 @@ defmodule TrilhaWeb.Api.ItemControllerTest do
     end
   end
 
-  test "sem os headers de autoria nenhuma rota de item responde", %{repository: repository} do
-    item = item_fixture(repository)
-    conn = build_conn()
+  describe "identificação de quem chama" do
+    test "o upsert, que grava histórico, exige os headers de autoria", %{repository: repository} do
+      assert build_conn() |> upsert(repository, @issue) |> json_response(400)
+      assert Github.list_items(repository) == []
+    end
 
-    assert conn |> upsert(repository, @issue) |> json_response(400)
-    assert conn |> delete(~p"/api/items/#{item}") |> json_response(400)
-    assert [_] = Github.list_items(repository)
+    test "excluir funciona sem os headers", %{repository: repository} do
+      item = item_fixture(repository)
+
+      assert build_conn() |> delete(~p"/api/items/#{item}") |> response(204)
+      assert Github.list_items(repository) == []
+    end
   end
 end

@@ -382,22 +382,30 @@ defmodule TrilhaWeb.Api.DeploymentControllerTest do
     end
   end
 
-  test "sem os headers de autoria nenhuma rota de deployment responde", %{
-    project: project,
-    repository: repository
-  } do
-    deployment = deployment_fixture(repository)
-    conn = build_conn()
+  describe "identificação de quem chama" do
+    test "criar e editar, que podem gravar histórico, exigem os headers de autoria", %{
+      project: project,
+      repository: repository
+    } do
+      deployment = deployment_fixture(repository)
+      conn = build_conn()
 
-    assert conn
-           |> post(~p"/api/repositories/#{repository}/deployments", deployment: @valid_attrs)
-           |> json_response(400)
+      assert conn
+             |> post(~p"/api/repositories/#{repository}/deployments", deployment: @valid_attrs)
+             |> json_response(400)
 
-    assert conn
-           |> patch(~p"/api/deployments/#{deployment}", deployment: %{url: "https://a.b"})
-           |> json_response(400)
+      assert conn
+             |> patch(~p"/api/deployments/#{deployment}", deployment: %{url: "https://a.b"})
+             |> json_response(400)
 
-    assert conn |> delete(~p"/api/deployments/#{deployment}") |> json_response(400)
-    assert [_] = Projects.list_deployments(project)
+      assert [_] = Projects.list_deployments(project)
+    end
+
+    test "excluir funciona sem os headers", %{project: project, repository: repository} do
+      deployment = deployment_fixture(repository)
+
+      assert build_conn() |> delete(~p"/api/deployments/#{deployment}") |> response(204)
+      assert Projects.list_deployments(project) == []
+    end
   end
 end
