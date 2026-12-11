@@ -3,6 +3,7 @@ defmodule TrilhaWeb.Api.RepositoryJSON do
     %{
       data: %{
         id: repository.id,
+        project_id: repository.project_id,
         full_name: repository.full_name,
         default_branch: repository.default_branch,
         github_id: repository.github_id,

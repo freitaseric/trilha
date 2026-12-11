@@ -30,7 +30,11 @@ defmodule TrilhaWeb.Router do
       resources "/repositories", RepositoryController, only: [:create]
     end
 
-    resources "/repositories", RepositoryController, only: [:update, :delete]
+    resources "/repositories", RepositoryController, only: [:update, :delete] do
+      resources "/deployments", DeploymentController, only: [:create]
+    end
+
+    resources "/deployments", DeploymentController, only: [:update, :delete]
   end
 
   if Application.compile_env(:trilha, :dev_routes) do

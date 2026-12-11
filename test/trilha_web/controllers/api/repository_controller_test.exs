@@ -40,6 +40,17 @@ defmodule TrilhaWeb.Api.RepositoryControllerTest do
       assert [%{id: ^id}] = Projects.list_repositories(project)
     end
 
+    test "devolve o project_id do projeto da URL", %{conn: conn, project: project} do
+      conn =
+        post(conn, ~p"/api/projects/#{project}/repositories",
+          repository: %{full_name: "eu/trilha"}
+        )
+
+      project_id = project.id
+
+      assert %{"project_id" => ^project_id} = json_response(conn, 201)["data"]
+    end
+
     test "grava a atividade com quem fez, vindo dos headers", %{conn: conn, project: project} do
       conn =
         conn
@@ -150,6 +161,20 @@ defmodule TrilhaWeb.Api.RepositoryControllerTest do
 
       assert %{"full_name" => ^full_name, "default_branch" => "main"} =
                json_response(conn, 200)["data"]
+    end
+
+    test "devolve o project_id do repositório, sem o projeto na URL", %{
+      conn: conn,
+      project: project
+    } do
+      repository = repository_fixture(project)
+
+      conn =
+        patch(conn, ~p"/api/repositories/#{repository}", repository: %{default_branch: "main"})
+
+      project_id = project.id
+
+      assert %{"project_id" => ^project_id} = json_response(conn, 200)["data"]
     end
 
     test "não troca o repositório de projeto", %{conn: conn, project: project} do
