@@ -7,7 +7,7 @@ defmodule TrilhaWeb.Api.DataController do
 
   action_fallback TrilhaWeb.Api.FallbackController
 
-  def show(conn) do
+  def show(conn, _params) do
     categories = Projects.list_categories()
     projects = Projects.list_projects()
     repositories = Projects.list_all_repositories()

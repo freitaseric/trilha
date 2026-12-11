@@ -10,6 +10,7 @@ defmodule TrilhaWeb.Api.ActivityJSON do
       event: activity.event,
       title: activity.title,
       description: activity.description,
+      source: activity.source,
       source_event_id: activity.source_event_id,
       subject_type: activity.subject_type,
       subject_id: activity.subject_id,

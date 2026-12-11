@@ -1,5 +1,5 @@
 defmodule TrilhaWeb.Api.ItemJSON do
-  def show(%{item: item}), do: %{data: data(item)}
+  def show(%{item: item}), do: %{data: Map.put(data(item), :payload, item.payload)}
 
   def data(item),
     do: %{
@@ -11,7 +11,6 @@ defmodule TrilhaWeb.Api.ItemJSON do
       state: item.state,
       url: item.url,
       kind: item.kind,
-      payload: item.payload,
       occurred_at: item.occurred_at,
       processed_at: item.processed_at
     }
