@@ -12,6 +12,7 @@ defmodule TrilhaWeb.Router do
 
   pipeline :api do
     plug :accepts, ["json"]
+    plug TrilhaWeb.Plugs.ExecutionContext
   end
 
   scope "/", TrilhaWeb do
@@ -20,12 +21,13 @@ defmodule TrilhaWeb.Router do
     get "/", PageController, :home
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", TrilhaWeb do
-  #   pipe_through :api
-  # end
+  scope "/api", TrilhaWeb.Api do
+    pipe_through :api
 
-  # Enable LiveDashboard and Swoosh mailbox preview in development
+    resources "/categories", CategoryController, only: [:create, :update, :delete]
+    resources "/projects", ProjectController, only: [:create, :update, :delete]
+  end
+
   if Application.compile_env(:trilha, :dev_routes) do
     # If you want to use the LiveDashboard in production, you should put
     # it behind authentication and allow only admins to access it.
