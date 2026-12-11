@@ -25,7 +25,12 @@ defmodule TrilhaWeb.Router do
     pipe_through :api
 
     resources "/categories", CategoryController, only: [:create, :update, :delete]
-    resources "/projects", ProjectController, only: [:create, :update, :delete]
+
+    resources "/projects", ProjectController, only: [:create, :update, :delete] do
+      resources "/repositories", RepositoryController, only: [:create]
+    end
+
+    resources "/repositories", RepositoryController, only: [:update, :delete]
   end
 
   if Application.compile_env(:trilha, :dev_routes) do
