@@ -31,6 +31,74 @@ defmodule TrilhaWeb.CoreComponents do
 
   alias Phoenix.LiveView.JS
 
+  @button_variants %{
+    "primary" => "btn-primary",
+    "secondary" => "btn-secondary",
+    "accent" => "btn-accent",
+    "neutral" => "btn-neutral",
+    "info" => "btn-info",
+    "success" => "btn-success",
+    "warning" => "btn-warning",
+    "error" => "btn-error"
+  }
+
+  @badge_variants %{
+    "primary" => "badge-primary",
+    "secondary" => "badge-secondary",
+    "accent" => "badge-accent",
+    "neutral" => "badge-neutral",
+    "info" => "badge-info",
+    "success" => "badge-success",
+    "warning" => "badge-warning",
+    "error" => "badge-error"
+  }
+
+  @input_variants %{
+    "primary" => "input-primary",
+    "secondary" => "input-secondary",
+    "accent" => "input-accent",
+    "neutral" => "input-neutral",
+    "info" => "input-info",
+    "success" => "input-success",
+    "warning" => "input-warning",
+    "error" => "input-error"
+  }
+
+  @select_variants %{
+    "primary" => "select-primary",
+    "secondary" => "select-secondary",
+    "accent" => "select-accent",
+    "neutral" => "select-neutral",
+    "info" => "select-info",
+    "success" => "select-success",
+    "warning" => "select-warning",
+    "error" => "select-error"
+  }
+
+  @textarea_variants %{
+    "primary" => "textarea-primary",
+    "secondary" => "textarea-secondary",
+    "accent" => "textarea-accent",
+    "neutral" => "textarea-neutral",
+    "info" => "textarea-info",
+    "success" => "textarea-success",
+    "warning" => "textarea-warning",
+    "error" => "textarea-error"
+  }
+
+  @checkbox_variants %{
+    "primary" => "checkbox-primary",
+    "secondary" => "checkbox-secondary",
+    "accent" => "checkbox-accent",
+    "neutral" => "checkbox-neutral",
+    "info" => "checkbox-info",
+    "success" => "checkbox-success",
+    "warning" => "checkbox-warning",
+    "error" => "checkbox-error"
+  }
+
+  @color_variants ~w(primary secondary accent neutral info success warning error)
+
   @doc """
   Renders flash notices.
 
@@ -50,6 +118,9 @@ defmodule TrilhaWeb.CoreComponents do
   attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
   attr :title, :string, default: nil
   attr :kind, :atom, values: [:info, :error], doc: "used for styling and flash lookup"
+  attr :soft, :boolean, default: false
+  attr :outline, :boolean, default: false
+  attr :dash, :boolean, default: false
   attr :rest, :global, doc: "the arbitrary HTML attributes to add to the flash container"
 
   slot :inner_block, doc: "the optional inner block that renders the flash message"
@@ -69,7 +140,10 @@ defmodule TrilhaWeb.CoreComponents do
       <div class={[
         "alert w-80 sm:w-96 max-w-80 sm:max-w-96 text-wrap",
         @kind == :info && "alert-info",
-        @kind == :error && "alert-error"
+        @kind == :error && "alert-error",
+        @soft && "alert-soft",
+        @outline && "alert-outline",
+        @dash && "alert-dash"
       ]}>
         <.icon :if={@kind == :info} name="hero-information-circle" class="size-5 shrink-0" />
         <.icon :if={@kind == :error} name="hero-exclamation-circle" class="size-5 shrink-0" />
@@ -95,18 +169,29 @@ defmodule TrilhaWeb.CoreComponents do
       <.button phx-click="go" variant="primary">Send!</.button>
       <.button navigate={~p"/"}>Home</.button>
   """
-  attr :rest, :global, include: ~w(href navigate patch method download name value disabled)
+  attr :rest, :global, include: ~w(href navigate patch method download name value disabled type)
   attr :class, :any
-  attr :variant, :string, values: ~w(primary)
+
+  attr :variant, :string, values: ~w(primary secondary accent neutral info success warning error)
+
+  attr :soft, :boolean, default: false
+  attr :outline, :boolean, default: false
+  attr :dash, :boolean, default: false
+  attr :ghost, :boolean, default: false
+
   slot :inner_block, required: true
 
   def button(%{rest: rest} = assigns) do
-    variants = %{"primary" => "btn-primary", nil => "btn-primary btn-soft"}
-
     assigns =
-      assign_new(assigns, :class, fn ->
-        ["btn", Map.fetch!(variants, assigns[:variant])]
-      end)
+      assign(assigns, :class, [
+        "btn",
+        Map.get(@button_variants, assigns[:variant]),
+        assigns.soft && "btn-soft",
+        assigns.outline && "btn-outline",
+        assigns.dash && "btn-dash",
+        assigns.ghost && "btn-ghost",
+        assigns[:class]
+      ])
 
     if rest[:href] || rest[:navigate] || rest[:patch] do
       ~H"""
@@ -121,6 +206,104 @@ defmodule TrilhaWeb.CoreComponents do
       </button>
       """
     end
+  end
+
+  attr :rest, :global,
+    include:
+      ~w(href navigate patch method download name value disabled type variant soft outline dash ghost)
+
+  attr :icon_name, :string, required: true
+  attr :label, :string, required: true
+  attr :class, :any, default: nil
+
+  def icon_button(assigns) do
+    ~H"""
+    <.button class={["btn-square", @class]} aria-label={@label} title={@label} {@rest}>
+      <.icon name={@icon_name} class="size-4" />
+    </.button>
+    """
+  end
+
+  @doc """
+  Renders a badge to show a status, type or short code.
+
+  Sizes go through `class`, as in the button.
+
+  ## Examples
+
+      <.badge>LOJA</.badge>
+      <.badge variant="success" soft>Sucesso</.badge>
+      <.badge variant="error" outline class="badge-sm">Falha</.badge>
+  """
+  attr :variant, :string, values: @color_variants
+  attr :soft, :boolean, default: false
+  attr :outline, :boolean, default: false
+  attr :dash, :boolean, default: false
+  attr :ghost, :boolean, default: false
+  attr :class, :any, default: nil
+  attr :rest, :global
+
+  slot :inner_block, required: true
+
+  def badge(assigns) do
+    assigns = assign(assigns, :color_class, Map.get(@badge_variants, assigns[:variant]))
+
+    ~H"""
+    <span
+      class={[
+        "badge",
+        @color_class,
+        @soft && "badge-soft",
+        @outline && "badge-outline",
+        @dash && "badge-dash",
+        @ghost && "badge-ghost",
+        @class
+      ]}
+      {@rest}
+    >
+      {render_slot(@inner_block)}
+    </span>
+    """
+  end
+
+  @mac_modifiers %{"mod" => "⌘", "meta" => "⌘", "ctrl" => "⌃", "alt" => "⌥", "shift" => "⇧"}
+  @other_modifiers %{
+    "mod" => "Ctrl",
+    "meta" => "Win",
+    "ctrl" => "Ctrl",
+    "alt" => "Alt",
+    "shift" => "Shift"
+  }
+
+  @doc """
+  Renders the key hint of a shortcut, with the key names of the user's platform.
+
+  A shortcut is a key, optionally preceded by modifiers joined with `+`:
+  `mod`, `ctrl`, `alt`, `shift` and `meta`. Prefer `mod`, which is ⌘ on macOS
+  and Ctrl elsewhere. The listener in `assets/js/shortcuts.js` reads the same
+  format from `data-shortcut`.
+
+  ## Examples
+
+      <.shortcut_kbd shortcut="mod+k" />
+      <.shortcut_kbd shortcut="alt+n" class="kbd-xs" />
+  """
+  attr :shortcut, :string, required: true
+  attr :class, :any, default: nil
+
+  def shortcut_kbd(assigns) do
+    assigns =
+      assign(assigns,
+        other_label: shortcut_label(assigns.shortcut, @other_modifiers),
+        mac_label: shortcut_label(assigns.shortcut, @mac_modifiers)
+      )
+
+    ~H"""
+    <kbd class={["kbd", @class]} aria-hidden="true">
+      <span class="mac:hidden">{@other_label}</span>
+      <span class="hidden mac:inline">{@mac_label}</span>
+    </kbd>
+    """
   end
 
   @doc """
@@ -149,6 +332,34 @@ defmodule TrilhaWeb.CoreComponents do
   ```heex
   <.input field={@form[:email]} type="email" />
   <.input name="my-input" errors={["oh no!"]} />
+  ```
+
+  ## Styles
+
+  `variant` sets the daisyUI color and `ghost` removes the background. When the
+  field has errors, the error class takes the place of the variant color.
+
+  `class` is added to the daisyUI base class and replaces only the default
+  `w-full` (`checkbox-sm` for checkboxes).
+
+  ```heex
+  <.input field={@form[:email]} variant="primary" class="w-full input-sm" />
+  <.input field={@form[:notes]} type="textarea" ghost />
+  ```
+
+  `icon_name` puts an icon at the start of the field. It works on text-like
+  inputs only, not on checkbox, select or textarea.
+
+  ```heex
+  <.input name="q" value="" type="search" icon_name="hero-magnifying-glass" />
+  ```
+
+  `shortcut` binds a keyboard shortcut to the same kind of inputs, which gets
+  the focus when it is pressed. A key hint is shown at the end of the field on
+  desktop. See `shortcut_kbd/1` for the format.
+
+  ```heex
+  <.input name="q" value="" type="search" shortcut="mod+k" />
   ```
 
   ## Select type
@@ -181,8 +392,13 @@ defmodule TrilhaWeb.CoreComponents do
   attr :prompt, :string, default: nil, doc: "the prompt for select inputs"
   attr :options, :list, doc: "the options to pass to Phoenix.HTML.Form.options_for_select/2"
   attr :multiple, :boolean, default: false, doc: "the multiple flag for select inputs"
-  attr :class, :any, default: nil, doc: "the input class to use over defaults"
+  attr :variant, :string, values: @color_variants, doc: "the daisyUI color"
+  attr :ghost, :boolean, default: false, doc: "ghost style, not available for checkboxes"
+  attr :class, :any, default: nil, doc: "extra classes, replaces the default size or width"
   attr :error_class, :any, default: nil, doc: "the input error class to use over defaults"
+  attr :icon_name, :string, default: nil, doc: "icon at the start of text-like inputs"
+  attr :wrapper_class, :any, default: nil, doc: "replaces the wrapper's default mb-2"
+  attr :shortcut, :string, default: nil, doc: "focuses a text-like input, such as mod+k"
 
   attr :rest, :global,
     include: ~w(accept autocomplete capture cols disabled form list max maxlength min minlength
@@ -207,12 +423,14 @@ defmodule TrilhaWeb.CoreComponents do
 
   def input(%{type: "checkbox"} = assigns) do
     assigns =
-      assign_new(assigns, :checked, fn ->
+      assigns
+      |> assign_new(:checked, fn ->
         Phoenix.HTML.Form.normalize_value("checkbox", assigns[:value])
       end)
+      |> assign(:color_class, Map.get(@checkbox_variants, assigns[:variant]))
 
     ~H"""
-    <div class="fieldset mb-2">
+    <div class={["fieldset", @wrapper_class || "mb-2"]}>
       <label for={@id}>
         <input
           type="hidden"
@@ -228,7 +446,11 @@ defmodule TrilhaWeb.CoreComponents do
             name={@name}
             value="true"
             checked={@checked}
-            class={@class || "checkbox checkbox-sm"}
+            class={[
+              "checkbox",
+              @color_class,
+              @class || "checkbox-sm"
+            ]}
             {@rest}
           />{@label}
         </span>
@@ -239,14 +461,17 @@ defmodule TrilhaWeb.CoreComponents do
   end
 
   def input(%{type: "select"} = assigns) do
+    assigns =
+      assign(assigns, :color_class, color_class(assigns, @select_variants, "select-error"))
+
     ~H"""
-    <div class="fieldset mb-2">
+    <div class={["fieldset", @wrapper_class || "mb-2"]}>
       <label for={@id}>
         <span :if={@label} class="label mb-1">{@label}</span>
         <select
           id={@id}
           name={@name}
-          class={[@class || "w-full select", @errors != [] && (@error_class || "select-error")]}
+          class={["select", @color_class, @ghost && "select-ghost", @class || "w-full"]}
           multiple={@multiple}
           {@rest}
         >
@@ -260,17 +485,17 @@ defmodule TrilhaWeb.CoreComponents do
   end
 
   def input(%{type: "textarea"} = assigns) do
+    assigns =
+      assign(assigns, :color_class, color_class(assigns, @textarea_variants, "textarea-error"))
+
     ~H"""
-    <div class="fieldset mb-2">
+    <div class={["fieldset", @wrapper_class || "mb-2"]}>
       <label for={@id}>
         <span :if={@label} class="label mb-1">{@label}</span>
         <textarea
           id={@id}
           name={@name}
-          class={[
-            @class || "w-full textarea",
-            @errors != [] && (@error_class || "textarea-error")
-          ]}
+          class={["textarea", @color_class, @ghost && "textarea-ghost", @class || "w-full"]}
           {@rest}
         >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
       </label>
@@ -281,19 +506,45 @@ defmodule TrilhaWeb.CoreComponents do
 
   # All other inputs text, datetime-local, url, password, etc. are handled here...
   def input(assigns) do
+    color_class = color_class(assigns, @input_variants, "input-error")
+
+    assigns =
+      assign(assigns, :box_class, [
+        "input",
+        color_class,
+        assigns.ghost && "input-ghost",
+        assigns.class || "w-full"
+      ])
+
     ~H"""
-    <div class="fieldset mb-2">
+    <div class={["fieldset", @wrapper_class || "mb-2"]}>
       <label for={@id}>
         <span :if={@label} class="label mb-1">{@label}</span>
+        <%!-- with extras inside, daisyUI styles the wrapper instead of the input --%>
+        <span :if={@icon_name || @shortcut} class={@box_class}>
+          <.icon :if={@icon_name} name={@icon_name} class="size-4 shrink-0 opacity-60" />
+          <input
+            type={@type}
+            name={@name}
+            id={@id}
+            value={Phoenix.HTML.Form.normalize_value(@type, @value)}
+            class="grow"
+            data-shortcut={@shortcut}
+            {@rest}
+          />
+          <.shortcut_kbd
+            :if={@shortcut}
+            shortcut={@shortcut}
+            class="kbd-sm hidden shrink-0 lg:inline-flex"
+          />
+        </span>
         <input
+          :if={!@icon_name && !@shortcut}
           type={@type}
           name={@name}
           id={@id}
           value={Phoenix.HTML.Form.normalize_value(@type, @value)}
-          class={[
-            @class || "w-full input",
-            @errors != [] && (@error_class || "input-error")
-          ]}
+          class={@box_class}
           {@rest}
         />
       </label>
@@ -301,6 +552,19 @@ defmodule TrilhaWeb.CoreComponents do
     </div>
     """
   end
+
+  defp shortcut_label(shortcut, modifier_names) do
+    {modifiers, [key]} = shortcut |> String.split("+") |> Enum.split(-1)
+
+    Enum.map_join(modifiers, &(Map.fetch!(modifier_names, &1) <> " ")) <> String.capitalize(key)
+  end
+
+  # daisyUI takes one color per element, so errors win over the variant
+  defp color_class(%{errors: []} = assigns, variants, _error_default) do
+    Map.get(variants, assigns[:variant])
+  end
+
+  defp color_class(assigns, _variants, error_default), do: assigns.error_class || error_default
 
   # Helper used by inputs to generate form errors
   defp error(assigns) do
@@ -331,6 +595,11 @@ defmodule TrilhaWeb.CoreComponents do
     default: &Function.identity/1,
     doc: "the function for mapping each row before calling the :col and :action slots"
 
+  attr :zebra, :boolean, default: true
+  attr :pin_rows, :boolean, default: false
+  attr :pin_cols, :boolean, default: false
+  attr :class, :any, default: nil
+
   slot :col, required: true do
     attr :label, :string
   end
@@ -344,7 +613,13 @@ defmodule TrilhaWeb.CoreComponents do
       end
 
     ~H"""
-    <table class="table table-zebra">
+    <table class={[
+      "table",
+      @zebra && "table-zebra",
+      @pin_rows && "table-pin-rows",
+      @pin_cols && "table-pin-cols",
+      @class
+    ]}>
       <thead>
         <tr>
           <th :for={col <- @col}>{col[:label]}</th>

@@ -38,10 +38,10 @@ defmodule TrilhaWeb.Layouts do
     ~H"""
     <div class="min-h-screen flex bg-base-200 text-base-content">
       <aside
-        class="sidebar-rail hidden lg:flex fixed inset-y-0 left-0 w-59 bg-base-300/60 border-r border-base-300 flex-col px-4 py-5 z-30 wco:top-[env(titlebar-area-height,40px)]"
+        class="sidebar-rail hidden lg:flex fixed inset-y-0 left-0 w-59 bg-base-300/60 border-r border-base-300 flex-col px-4 py-5 z-30 wco:pt-[env(titlebar-area-height,40px)]"
         aria-label="Navegação lateral"
       >
-        <div class="px-2 pb-5 mb-4 border-b border-base-300 wco:hidden">
+        <div class="px-2 pb-2 border-b border-base-300 wco:hidden">
           <.link
             navigate={~p"/"}
             class="inline-flex items-center gap-2.5 text-xl font-bold tracking-[-0.04em] text-primary no-underline"
@@ -51,7 +51,18 @@ defmodule TrilhaWeb.Layouts do
           </.link>
         </div>
 
-        <nav class="flex-1" aria-label="Navegação principal">
+        <.input
+          name="q"
+          value=""
+          type="search"
+          icon_name="hero-magnifying-glass"
+          placeholder="Buscar..."
+          shortcut="mod+k"
+          class="mb-8 wco:hidden"
+        />
+
+        <nav class="flex-1 flex flex-col gap-2.5 wco:pt-2" aria-label="Navegação principal">
+          <h2 class="text-base-content/35 font-light font-mono text-sm">Navegação</h2>
           <ul class="menu menu-sm p-0 gap-1 w-full">
             <.nav_item
               navigate={~p"/"}
@@ -78,7 +89,7 @@ defmodule TrilhaWeb.Layouts do
         </nav>
       </aside>
 
-      <header class="mobile-topbar navbar lg:hidden fixed top-0 inset-x-0 min-h-13 h-13 px-4 bg-base-200 border-b border-base-300 z-30 justify-between wco:top-[env(titlebar-area-height,40px)]">
+      <header class="mobile-topbar navbar lg:hidden fixed top-0 inset-x-0 min-h-13 h-13 px-4 bg-base-200 border-b border-base-300 z-30 justify-between wco:hidden">
         <.link
           navigate={~p"/"}
           class="inline-flex items-center gap-2 text-lg font-bold tracking-[-0.04em] text-primary"
@@ -89,7 +100,7 @@ defmodule TrilhaWeb.Layouts do
       </header>
 
       <main class="flex-1 min-w-0 lg:ml-59 wco:pt-[env(titlebar-area-height,40px)]">
-        <div class="w-full max-w-300 mx-auto px-4 pt-18 pb-24 lg:pt-8 lg:pb-16 min-w-0">
+        <div class="w-full max-w-300 mx-auto px-4 pt-18 wco:pt-8 pb-24 lg:pt-8 lg:pb-16 min-w-0">
           {render_slot(@inner_block)}
         </div>
       </main>
@@ -208,13 +219,13 @@ defmodule TrilhaWeb.Layouts do
         ]}
         data-shortcut={@shortcut}
         aria-current={@active && "page"}
-        title={"#{@label} (atalho #{@shortcut})"}
+        title={@label}
       >
         <span class="inline-flex items-center gap-2.5 text-sm">
           <.icon name={@icon} class="size-4" />
           <span>{@label}</span>
         </span>
-        <kbd class="kbd kbd-xs font-mono opacity-65" aria-hidden="true">{@shortcut}</kbd>
+        <.shortcut_kbd shortcut={@shortcut} class="kbd-xs font-mono opacity-65" />
       </.link>
     </li>
     """

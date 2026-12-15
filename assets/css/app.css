@@ -160,6 +160,7 @@
 }
 
 @custom-variant wco (@media (display-mode: window-controls-overlay));
+@custom-variant mac (&:where([data-mac], [data-mac] *));
 
 @utility app-drag {
   -webkit-app-region: drag;
