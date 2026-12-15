@@ -19,6 +19,8 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+	if (self.location.hostname === "localhost") return;
+
 	const req = event.request;
 	const url = new URL(req.url);
 
