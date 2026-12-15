@@ -16,8 +16,8 @@
       "type": "image/png"
     }
   ],
-  "theme_color": "#0055AA",
-  "background_color": "#0055AA",
+  "theme_color": "#050608",
+  "background_color": "#111316",
   "display_override": ["window-controls-overlay"],
   "display": "standalone",
   "prefer_related_applications": false,

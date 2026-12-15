@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content={get_csrf_token()} />
+    <meta name="theme-color" content="#050608" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ecece9" media="(prefers-color-scheme: light)" />
     <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png" />
@@ -19,9 +21,15 @@
     </script>
   </head>
   <body>
-    <header id="titlebar">
-      <span class="font-bold">Trilha</span>
-      <button type="button">Buscar</button>
+    <header
+      id="titlebar"
+      class="hidden wco:flex fixed z-50 items-center justify-between px-3 left-[env(titlebar-area-x,0)] top-[env(titlebar-area-y,0)] w-[env(titlebar-area-width,100%)] h-[env(titlebar-area-height,40px)] bg-base-300 text-base-content app-drag"
+    >
+      <div class="inline-flex items-center gap-2.5">
+        <.logo />
+        <span class="font-bold">Trilha</span>
+      </div>
+      <.button class="app-no-drag" variant="primary">Buscar</.button>
     </header>
     {@inner_content}
   </body>
