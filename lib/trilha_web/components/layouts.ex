@@ -31,42 +31,87 @@ defmodule TrilhaWeb.Layouts do
     default: nil,
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
 
+  attr :active, :atom, required: true
   slot :inner_block, required: true
 
   def app(assigns) do
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1">
-        <a href="/" class="flex-1 flex w-fit items-center gap-2">
-          <img src={~p"/images/logo.svg"} width="36" />
-          <span class="text-sm font-semibold">v{Application.spec(:phoenix, :vsn)}</span>
-        </a>
-      </div>
-      <div class="flex-none">
-        <ul class="flex px-1 space-x-4 items-center">
-          <li>
-            <a href="https://phoenixframework.org/" class="btn btn-ghost">Website</a>
-          </li>
-          <li>
-            <a href="https://github.com/phoenixframework/phoenix" class="btn btn-ghost">GitHub</a>
-          </li>
-          <li>
-            <.theme_toggle />
-          </li>
-          <li>
-            <a href="https://phoenix.hexdocs.pm/overview.html" class="btn btn-primary">
-              Get Started <span aria-hidden="true">&rarr;</span>
-            </a>
-          </li>
-        </ul>
-      </div>
-    </header>
+    <div class="min-h-screen flex bg-base-200 text-base-content">
+      <aside
+        class="sidebar-rail hidden lg:flex fixed inset-y-0 left-0 w-59 bg-base-300/60 border-r border-base-300 flex-col px-4 py-5 z-30"
+        aria-label="Navegação lateral"
+      >
+        <div class="px-2 pb-5 mb-4 border-b border-base-300">
+          <.link
+            navigate={~p"/"}
+            class="inline-flex items-center gap-2.5 text-xl font-bold tracking-[-0.04em] text-primary no-underline"
+          >
+            <.logo />
+            <span>Trilha</span>
+          </.link>
+        </div>
 
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-2xl space-y-4">
-        {render_slot(@inner_block)}
-      </div>
-    </main>
+        <nav class="flex-1" aria-label="Navegação principal">
+          <ul class="menu menu-sm p-0 gap-1 w-full">
+            <.nav_item
+              navigate={~p"/"}
+              icon="hero-folder"
+              label="Projetos"
+              shortcut="1"
+              active={@active == :projects}
+            />
+            <.nav_item
+              navigate={~p"/activity"}
+              icon="hero-clock"
+              label="Atividade"
+              shortcut="2"
+              active={@active == :activity}
+            />
+            <.nav_item
+              navigate={~p"/categories"}
+              icon="hero-tag"
+              label="Categorias"
+              shortcut="3"
+              active={@active == :categories}
+            />
+          </ul>
+        </nav>
+      </aside>
+
+      <header class="mobile-topbar navbar lg:hidden fixed top-0 inset-x-0 min-h-13 h-13 px-4 bg-base-200 border-b border-base-300 z-30 justify-between">
+        <.link
+          navigate={~p"/"}
+          class="inline-flex items-center gap-2 text-lg font-bold tracking-[-0.04em] text-primary"
+        >
+          <.logo />
+          <span>Trilha</span>
+        </.link>
+      </header>
+      <main class="flex-1 min-w-0 lg:ml-59">
+        <div class="w-full max-w-300 mx-auto px-4 pt-18 pb-24 lg:pt-8 lg:pb-16 min-w-0">
+          {render_slot(@inner_block)}
+        </div>
+      </main>
+    </div>
+
+    <nav
+      class="mobile-dock dock dock-sm lg:hidden bg-base-100 border-t border-base-300 z-40"
+      aria-label="Navegação móvel"
+    >
+      <.dock_item navigate={~p"/"} active={@active == :projects} icon="hero-folder" label="Projetos" />
+      <.dock_item
+        navigate={~p"/activity"}
+        active={@active == :activity}
+        icon="hero-clock"
+        label="Atividade"
+      />
+      <.dock_item
+        navigate={~p"/categories"}
+        active={@active == :categories}
+        icon="hero-tag"
+        label="Categorias"
+      />
+    </nav>
 
     <.flash_group flash={@flash} />
     """
@@ -121,40 +166,77 @@ defmodule TrilhaWeb.Layouts do
     """
   end
 
-  @doc """
-  Provides dark vs light theme toggle based on themes defined in app.css.
-
-  See <head> in root.html.heex which applies the theme before page load.
-  """
-  def theme_toggle(assigns) do
+  defp logo(assigns) do
     ~H"""
-    <div class="card relative flex flex-row items-center border-2 border-base-300 bg-base-300 rounded-full">
-      <div class="absolute w-1/3 h-full rounded-full border-1 border-base-200 bg-base-100 brightness-200 left-0 [[data-theme=light]_&]:left-1/3 [[data-theme=dark]_&]:left-2/3 [[data-theme-source=system]_&]:!left-0 transition-[left]" />
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect x="2" y="2" width="20" height="20" rx="3" fill="currentColor" />
+      <path
+        d="M7 8.5H17M12 8.5V16.5"
+        stroke="var(--color-primary-content)"
+        stroke-width="2.2"
+      />
+      <circle cx="16.5" cy="15.5" r="2" fill="var(--color-success)" />
+    </svg>
+    """
+  end
 
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="system"
-      >
-        <.icon name="hero-computer-desktop-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
+  attr :navigate, :string, required: true
+  attr :icon, :string, required: true
+  attr :label, :string, required: true
+  attr :shortcut, :string, required: true
+  attr :active, :boolean, required: true
 
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="light"
+  defp nav_item(assigns) do
+    ~H"""
+    <li>
+      <.link
+        navigate={@navigate}
+        class={[
+          "flex items-center justify-between py-2 px-2.5 rounded-field border-l-2 transition-colors",
+          if(@active,
+            do: "menu-active bg-base-100 text-primary border-primary font-semibold",
+            else:
+              "border-transparent text-base-content/75 hover:text-base-content hover:bg-base-300/80 font-medium"
+          )
+        ]}
+        data-shortcut={@shortcut}
+        aria-current={@active && "page"}
+        title={"#{@label} (atalho #{@shortcut})"}
       >
-        <.icon name="hero-sun-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
+        <span class="inline-flex items-center gap-2.5 text-sm">
+          <.icon name={@icon} class="size-4" />
+          <span>{@label}</span>
+        </span>
+        <kbd class="kbd kbd-xs font-mono opacity-65" aria-hidden="true">{@shortcut}</kbd>
+      </.link>
+    </li>
+    """
+  end
 
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="dark"
-      >
-        <.icon name="hero-moon-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
-    </div>
+  attr :navigate, :string, required: true
+  attr :icon, :string, required: true
+  attr :label, :string, required: true
+  attr :active, :boolean, required: true
+
+  defp dock_item(assigns) do
+    ~H"""
+    <.link
+      navigate={@navigate}
+      class={
+        if @active,
+          do: "dock-active text-primary font-semibold",
+          else: "text-base-content/65"
+      }
+    >
+      <.icon name={@icon} class="size-5" />
+      <span class="dock-label text-xs">{@label}</span>
+    </.link>
     """
   end
 end

@@ -21,7 +21,9 @@ defmodule TrilhaWeb.Router do
   scope "/", TrilhaWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    live "/", ProjectLive
+    live "/activity", ActivityLive
+    live "/categories", CategoryLive
   end
 
   # Rotas que não gravam histórico: não pedem identificação de quem chama.
