@@ -42,11 +42,39 @@ defmodule Trilha.Activities do
     |> Repo.all()
   end
 
-  def list_all_activities() do
+  def list_all_activities(filters \\ %{}) do
     Activity
+    |> filter_source(filters["source"])
+    |> filter_search(filters["q"])
     |> order_by(desc: :occurred_at, desc: :inserted_at, desc: :id)
+    |> preload(:project)
     |> Repo.all()
   end
+
+  def sources, do: Ecto.Enum.values(Activity, :source)
+
+  # Valor fora do enum (querystring forjada) é ignorado em vez de estourar o cast.
+  defp filter_source(query, source) when is_binary(source) and source != "" do
+    case Enum.find(sources(), &(Atom.to_string(&1) == source)) do
+      nil -> query
+      source -> where(query, source: ^source)
+    end
+  end
+
+  defp filter_source(query, _), do: query
+
+  defp filter_search(query, q) when is_binary(q) do
+    case String.trim(q) do
+      "" ->
+        query
+
+      term ->
+        like = "%" <> String.replace(term, ["\\", "%", "_"], &"\\#{&1}") <> "%"
+        where(query, [a], ilike(a.title, ^like) or ilike(a.description, ^like))
+    end
+  end
+
+  defp filter_search(query, _), do: query
 
   def recorded?(subject_type, subject_id, event) do
     Activity

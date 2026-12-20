@@ -160,6 +160,24 @@ defmodule TrilhaWeb.CoreComponents do
     """
   end
 
+  attr :title, :string, required: true
+  attr :subtitle, :string, default: nil
+
+  def header(assigns) do
+    ~H"""
+    <header class="flex flex-wrap items-end justify-between gap-4 pb-5 mb-6 border-b border-base-300">
+      <div class="min-w-0 flex-1 basis-70">
+        <h1 class="text-[clamp(1.85rem,2.8vw,2.35rem)] font-bold tracking-[-0.035em] leading-[1.08] text-primary text-balance m-0">
+          {@title}
+        </h1>
+        <p :if={@subtitle} class="mt-1.5 mb-0 text-sm text-base-content/70 max-w-[65ch] text-pretty">
+          {@subtitle}
+        </p>
+      </div>
+    </header>
+    """
+  end
+
   @doc """
   Renders a button with navigation support.
 
@@ -701,6 +719,143 @@ defmodule TrilhaWeb.CoreComponents do
   def icon(%{name: "hero-" <> _} = assigns) do
     ~H"""
     <span class={[@name, @class]} />
+    """
+  end
+
+  @doc """
+  Barra de filtros. Sem estado: o `<.form>` fica na LiveView.
+
+  ## Examples
+
+      <.filter_toolbar active={@active?} on_reset="clear">
+        <.filter_select_chip label="Canal" field={@form[:source]} options={@sources} />
+        <:search><.filter_search_field field={@form[:q]} placeholder="Buscar" aria_label="Buscar" /></:search>
+      </.filter_toolbar>
+  """
+  attr :active, :boolean, default: false
+  attr :on_reset, :string, default: nil
+
+  slot :inner_block, required: true
+  slot :search
+
+  def filter_toolbar(assigns) do
+    ~H"""
+    <div
+      role="search"
+      class="flex flex-wrap items-center justify-between gap-2.5 p-2.5 mb-5 bg-base-100 border border-base-300 rounded-box max-w-full min-w-0"
+    >
+      <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full w-full md:w-auto">
+        {render_slot(@inner_block)}
+        <.button
+          :if={@active and @on_reset}
+          type="button"
+          ghost
+          phx-click={@on_reset}
+          title="Limpar todos os filtros"
+          class="btn-sm gap-1 text-base-content/70 hover:text-base-content"
+        >
+          <.icon name="hero-x-mark" class="size-3.5" />
+          <span>Limpar</span>
+        </.button>
+      </div>
+
+      <div
+        :if={@search != []}
+        class="flex-1 basis-full md:basis-[220px] md:max-w-[300px] min-w-0"
+      >
+        {render_slot(@search)}
+      </div>
+    </div>
+    """
+  end
+
+  attr :label, :string, required: true
+  attr :field, Phoenix.HTML.FormField, required: true
+
+  attr :options, :list,
+    required: true,
+    doc: "lista para options_for_select, ex: [{\"Web\", \"web\"}]"
+
+  attr :prompt, :string, default: "Todos"
+
+  def filter_select_chip(assigns) do
+    assigns = assign(assigns, :active, assigns.field.value not in [nil, ""])
+
+    ~H"""
+    <label class={[
+      "relative inline-flex items-center h-9 pl-2.5 rounded-field border text-[0.8125rem] max-w-full min-w-[140px] flex-1 basis-[calc(50%-4px)] md:flex-initial md:basis-auto cursor-pointer transition-colors focus-within:border-primary focus-within:bg-base-100",
+      if(@active,
+        do: "bg-primary/8 border-primary/30 text-primary",
+        else:
+          "bg-base-200/70 border-base-300 text-base-content hover:bg-base-100 hover:border-base-content/25"
+      )
+    ]}>
+      <span class={[
+        "whitespace-nowrap pr-2 select-none",
+        if(@active, do: "font-semibold text-primary", else: "font-medium text-base-content/60")
+      ]}>
+        {@label}
+      </span>
+      <span
+        class={["w-px h-3.5 shrink-0", if(@active, do: "bg-primary/25", else: "bg-base-300")]}
+        aria-hidden
+      />
+      <select
+        id={@field.id}
+        name={@field.name}
+        class="filter-chip-select appearance-none bg-transparent border-0 outline-none h-full pl-2 pr-7 font-semibold cursor-pointer min-w-0 flex-1 w-full text-ellipsis"
+      >
+        {Phoenix.HTML.Form.options_for_select([{@prompt, ""} | @options], @field.value)}
+      </select>
+      <.icon
+        name="hero-chevron-down"
+        class="size-3.5 absolute right-2 pointer-events-none opacity-60"
+      />
+    </label>
+    """
+  end
+
+  attr :field, Phoenix.HTML.FormField, required: true
+  attr :placeholder, :string, required: true
+  attr :aria_label, :string, required: true
+  attr :on_clear, :string, default: "clear_search"
+
+  def filter_search_field(assigns) do
+    assigns = assign(assigns, :filled, assigns.field.value not in [nil, ""])
+
+    ~H"""
+    <div class="relative flex items-center w-full min-w-0 group">
+      <.icon
+        name="hero-magnifying-glass"
+        class="size-4 absolute left-2.5 text-base-content/50 group-focus-within:text-primary pointer-events-none transition-colors"
+      />
+      <input
+        type="search"
+        id={@field.id}
+        name={@field.name}
+        value={@field.value}
+        data-shortcut="/"
+        phx-debounce="300"
+        placeholder={@placeholder}
+        aria-label={@aria_label}
+        class="filter-search-input w-full h-9 pl-8 pr-8 rounded-field border border-base-300 bg-base-200/70 text-[0.8125rem] text-base-content placeholder:text-base-content/50 hover:bg-base-100 hover:border-base-content/25 focus:outline-none focus:bg-base-100 focus:border-primary transition-colors"
+      />
+      <.button
+        :if={@filled}
+        type="button"
+        ghost
+        phx-click={@on_clear}
+        aria-label="Limpar busca"
+        class="btn-xs btn-circle absolute right-1.5"
+      >
+        <.icon name="hero-x-mark" class="size-3.5" />
+      </.button>
+      <.shortcut_kbd
+        :if={!@filled}
+        shortcut="/"
+        class="kbd-xs font-mono absolute right-2 hidden md:inline-flex pointer-events-none group-focus-within:opacity-0 transition-opacity"
+      />
+    </div>
     """
   end
 
