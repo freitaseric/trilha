@@ -86,10 +86,14 @@ defmodule TrilhaWeb do
       import Phoenix.HTML
       # Core UI components
       import TrilhaWeb.CoreComponents
+      # Format functions
+      import TrilhaWeb.Format
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS
       alias TrilhaWeb.Layouts
+      # Local time functions
+      alias Trilha.LocalTime
 
       # Routes generation with the ~p sigil
       unquote(verified_routes())
