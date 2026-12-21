@@ -56,7 +56,7 @@ defmodule TrilhaWeb.Api.CategoryControllerTest do
     test "usa os valores padrão de cor e ícone", %{conn: conn} do
       conn = post(conn, ~p"/api/categories", category: %{name: "Pessoal"})
 
-      assert %{"id" => id, "color" => "#0055AA", "icon_name" => "home", "description" => nil} =
+      assert %{"id" => id, "color" => "#0055AA", "icon_name" => "hero-home", "description" => nil} =
                json_response(conn, 201)["data"]
 
       assert Projects.get_category!(id).name == "Pessoal"

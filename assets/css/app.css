@@ -6,6 +6,7 @@
 @source "../css";
 @source "../js";
 @source "../../lib/trilha_web";
+@source "../../lib/trilha/projects/category.ex";
 /* Required for Tailwind to automatically pick up changes in colocated CSS files in dev */
 @source "../../_build/dev/phoenix-colocated/trilha/*/";
 

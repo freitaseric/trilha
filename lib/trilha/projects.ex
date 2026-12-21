@@ -67,7 +67,14 @@ defmodule Trilha.Projects do
     Project
     |> order_by(:name)
     |> preload(:category)
+    |> preload(repositories: :deployments)
     |> Repo.all()
+  end
+
+  def count_projects_by_category(category_id) do
+    Project
+    |> where(category_id: ^category_id)
+    |> Repo.aggregate(:count)
   end
 
   def update_project(%Project{} = project, attrs, execution_context) do
@@ -131,6 +138,24 @@ defmodule Trilha.Projects do
 
         transact_with_result(multi, :project)
     end
+  end
+
+  @doc "Conta o que o banco apaga em cascata junto com o projeto."
+  def delete_impact(%Project{id: id}) do
+    repository_ids = from(r in Repository, where: r.project_id == ^id, select: r.id)
+    deployments = from(d in Deployment, where: d.repository_id in subquery(repository_ids))
+
+    github_items =
+      from(i in Trilha.Github.Item, where: i.repository_id in subquery(repository_ids))
+
+    activities = from(a in Trilha.Activities.Activity, where: a.project_id == ^id)
+
+    %{
+      repositories: Repo.aggregate(repository_ids, :count),
+      deployments: Repo.aggregate(deployments, :count),
+      github_items: Repo.aggregate(github_items, :count),
+      activities: Repo.aggregate(activities, :count)
+    }
   end
 
   def delete_project(%Project{} = project) do

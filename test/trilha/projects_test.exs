@@ -17,7 +17,7 @@ defmodule Trilha.ProjectTest do
 
       assert category.name == "Pessoal"
       assert category.color == "#0055AA"
-      assert category.icon_name == "home"
+      assert category.icon_name == "hero-home"
     end
 
     test "sem nome é recusada" do
@@ -43,6 +43,13 @@ defmodule Trilha.ProjectTest do
       assert {:ok, updated} = Projects.update_category(category, %{color: "#FF0000"})
       assert updated.color == "#FF0000"
       assert updated.name == category.name
+    end
+
+    test "recusa ícone fora da lista" do
+      assert {:error, changeset} =
+               Projects.create_category(%{name: "Fruta", icon_name: "hero-banana"})
+
+      assert %{icon_name: ["is invalid"]} = errors_on(changeset)
     end
 
     test "excluir deixa os projetos sem categoria" do

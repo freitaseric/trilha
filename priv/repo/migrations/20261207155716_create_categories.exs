@@ -8,7 +8,7 @@ defmodule Trilha.Repo.Migrations.CreateCategories do
       add :name, :string, null: false
       add :description, :text
       add :color, :string, default: "#0055AA"
-      add :icon_name, :string, default: "home"
+      add :icon_name, :string, default: "hero-home"
 
       timestamps(type: :utc_datetime)
     end

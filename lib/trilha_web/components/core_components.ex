@@ -162,6 +162,7 @@ defmodule TrilhaWeb.CoreComponents do
 
   attr :title, :string, required: true
   attr :subtitle, :string, default: nil
+  slot :action, required: false
 
   def header(assigns) do
     ~H"""
@@ -174,6 +175,8 @@ defmodule TrilhaWeb.CoreComponents do
           {@subtitle}
         </p>
       </div>
+
+      {render_slot(@action)}
     </header>
     """
   end
@@ -239,6 +242,132 @@ defmodule TrilhaWeb.CoreComponents do
     <.button class={["btn-square", @class]} aria-label={@label} title={@label} {@rest}>
       <.icon name={@icon_name} class="size-4" />
     </.button>
+    """
+  end
+
+  @doc """
+  Renders a monospaced value that is copied to the clipboard on click.
+
+  ## Examples
+
+      <.copyable_mono id="repo-1" kind={:repository} value="acme/loja-web" />
+  """
+  attr :id, :string, required: true
+  attr :value, :string, required: true
+  attr :kind, :atom, required: true, values: [:commit, :repository]
+  attr :notify, :boolean, default: false, doc: "envia o evento \"copied\" ao LiveView"
+  attr :class, :any, default: nil
+
+  def copyable_mono(assigns) do
+    {label, message} = copy_texts(assigns.kind, assigns.value)
+    assigns = assign(assigns, label: label, message: message)
+
+    ~H"""
+    <button
+      type="button"
+      id={@id}
+      phx-hook=".CopyableMono"
+      data-value={@value}
+      data-message={@message}
+      data-notify={@notify}
+      aria-label={@label}
+      title={@label}
+      class={[
+        "group dossier-interactive inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-field",
+        "font-mono text-[0.8125rem] max-w-full text-left border transition-colors cursor-pointer",
+        "bg-base-300/60 border-transparent text-base-content hover:bg-base-100 hover:border-base-300",
+        "data-copied:bg-success/15 data-copied:border-success/30 data-copied:text-success",
+        @class
+      ]}
+    >
+      <span class="break-all">{@value}</span>
+      <.icon name="hero-clipboard" class="size-3 shrink-0 opacity-65 group-data-copied:hidden" />
+      <.icon name="hero-check" class="size-3 shrink-0 hidden group-data-copied:inline-block" />
+      <span id={"#{@id}-status"} class="sr-only" role="status" phx-update="ignore"></span>
+    </button>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".CopyableMono">
+      // Used when navigator.clipboard is missing (plain http) or refuses.
+      function legacyCopy(text) {
+        const textarea = document.createElement("textarea")
+        textarea.value = text
+        textarea.setAttribute("readonly", "")
+        textarea.style.position = "fixed"
+        textarea.style.opacity = "0"
+        document.body.appendChild(textarea)
+        textarea.select()
+        const ok = document.execCommand("copy")
+        textarea.remove()
+        return ok
+      }
+
+      export default {
+        mounted() {
+          this.el.addEventListener("click", async (event) => {
+            event.stopPropagation()
+            const {value, message} = this.el.dataset
+            try {
+              await navigator.clipboard.writeText(value)
+            } catch {
+              if (!legacyCopy(value)) return
+            }
+            const status = this.el.querySelector("[role=status]")
+            this.el.setAttribute("data-copied", "")
+            // com toast, o próprio flash é anunciado ao leitor de tela
+            if (this.el.hasAttribute("data-notify")) this.pushEvent("copied", {message})
+            else status.textContent = message
+            clearTimeout(this.timer)
+            this.timer = setTimeout(() => {
+              this.el.removeAttribute("data-copied")
+              status.textContent = ""
+            }, 1500)
+          })
+        },
+        destroyed() {
+          clearTimeout(this.timer)
+        },
+      }
+    </script>
+    """
+  end
+
+  defp copy_texts(:commit, value), do: {"Copiar hash #{value}", "Hash #{value} copiado."}
+
+  defp copy_texts(:repository, value),
+    do: {"Copiar repositório #{value}", "Repositório #{value} copiado."}
+
+  @doc """
+  Renders the placeholder shown when there is nothing to list or find.
+
+  ## Examples
+
+      <.empty_view title="Nenhum projeto" description="Crie o primeiro projeto.">
+        <:action><.button variant="primary">Novo projeto</.button></:action>
+      </.empty_view>
+  """
+  attr :title, :string, required: true
+  attr :description, :string, required: true
+  attr :art_kind, :atom, default: :empty, values: [:empty, :not_found]
+  attr :rest, :global
+
+  slot :action
+
+  def empty_view(assigns) do
+    ~H"""
+    <div
+      class="bg-base-100 border border-base-300 rounded-box px-6 py-10 flex flex-col items-center text-center gap-2.5"
+      {@rest}
+    >
+      <div
+        class="w-11 h-11 rounded-field flex items-center justify-center bg-base-200 text-base-content/65"
+        aria-hidden="true"
+      >
+        <.icon :if={@art_kind == :empty} name="hero-folder-open" class="size-5.5" />
+        <.icon :if={@art_kind == :not_found} name="hero-magnifying-glass" class="size-5.5" />
+      </div>
+      <h2 class="text-[1.0625rem] font-bold text-base-content m-0">{@title}</h2>
+      <p class="text-sm text-base-content/70 max-w-[48ch] text-pretty m-0">{@description}</p>
+      <div :if={@action != []} class="mt-2">{render_slot(@action)}</div>
+    </div>
     """
   end
 
@@ -715,12 +844,56 @@ defmodule TrilhaWeb.CoreComponents do
   """
   attr :name, :string, required: true
   attr :class, :any, default: "size-4"
+  attr :color, :string, default: nil
 
   def icon(%{name: "hero-" <> _} = assigns) do
     ~H"""
-    <span class={[@name, @class]} />
+    <span class={[@name, @class]} style={@color && "color: #{@color}"} />
     """
   end
+
+  def icon(%{name: "lucide-git-branch"} = assigns) do
+    ~H"""
+    <svg
+      class={@class}
+      style={@color && "color: #{@color}"}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <line x1="6" x2="6" y1="3" y2="15" />
+      <circle cx="18" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M18 9a9 9 0 0 1-9 9" />
+    </svg>
+    """
+  end
+
+  attr :status, :atom, required: true, values: [:planned, :in_progress, :paused, :closed]
+
+  def project_status(assigns) do
+    {label, text, dot} = status_style(assigns.status)
+    assigns = assign(assigns, label: label, text: text, dot: dot)
+
+    ~H"""
+    <span class={[
+      "inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold whitespace-nowrap",
+      @text
+    ]}>
+      <span class={["status status-xs", @dot]} aria-hidden="true" />
+      <span>{@label}</span>
+    </span>
+    """
+  end
+
+  defp status_style(:planned), do: {"Planejado", "text-base-content/70", "status-neutral"}
+  defp status_style(:in_progress), do: {"Em andamento", "text-primary", "status-primary"}
+  defp status_style(:paused), do: {"Pausado", "text-warning", "status-warning"}
+  defp status_style(:closed), do: {"Encerrado", "text-success", "status-success"}
 
   @doc """
   Barra de filtros. Sem estado: o `<.form>` fica na LiveView.

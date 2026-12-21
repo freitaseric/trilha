@@ -14,6 +14,10 @@ defmodule TrilhaWeb.ActivityLive do
 
   @impl true
   def handle_event("filter", %{"filters" => params}, socket), do: {:noreply, load(socket, params)}
+
+  def handle_event("search", %{"q" => q}, socket),
+    do: {:noreply, load(socket, Map.put(socket.assigns.form.params, "q", q))}
+
   def handle_event("clear", _params, socket), do: {:noreply, load(socket, %{})}
 
   def handle_event("clear_search", _params, socket),
@@ -37,7 +41,7 @@ defmodule TrilhaWeb.ActivityLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} active={:activity}>
+    <Layouts.app flash={@flash} active={:activity} search={@form.params["q"] || ""}>
       <.header
         title="Atividade recente"
         subtitle="Linha do tempo somente leitura com quem agiu e por qual canal."
@@ -84,9 +88,9 @@ defmodule TrilhaWeb.ActivityLive do
 
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <.link :if={activity.project} navigate={~p"/projects/#{activity.project.slug}"}>
-                    <.badge outline class="badge-sm font-mono">{activity.project.slug}</.badge>
-                  </.link>
+                  <.badge :if={activity.project} outline class="badge-sm font-mono">
+                    {activity.project.slug}
+                  </.badge>
                   <span class="font-semibold text-sm text-base-content">{activity.title}</span>
                 </div>
 

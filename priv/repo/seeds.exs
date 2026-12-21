@@ -7,8 +7,11 @@ else
   ctx = %{actor_type: :user, actor_name: "Seed", source: :web}
   dias_atras = fn dias -> DateTime.utc_now(:second) |> DateTime.add(-dias * 86_400) end
 
-  {:ok, pessoal} = Projects.create_category(%{name: "Pessoal", color: "#0055AA"})
-  {:ok, trabalho} = Projects.create_category(%{name: "Trabalho", color: "#B45309"})
+  {:ok, pessoal} =
+    Projects.create_category(%{name: "Pessoal", color: "#3B82F6", icon_name: "hero-user"})
+
+  {:ok, trabalho} =
+    Projects.create_category(%{name: "Trabalho", color: "#D97706", icon_name: "hero-briefcase"})
 
   {:ok, trilha} =
     Projects.create_project(
@@ -24,6 +27,20 @@ else
 
   # Gera project_status_changed
   {:ok, _} = Projects.update_project(trilha, %{status: :in_progress}, ctx)
+
+  extras = [
+    %{slug: "BLOG", name: "Blog pessoal", category_id: pessoal.id, status: :paused},
+    %{slug: "FIN", name: "Controle financeiro", category_id: pessoal.id, status: :closed},
+    %{slug: "CRM", name: "CRM interno", category_id: trabalho.id, status: :in_progress},
+    %{slug: "API", name: "API de pagamentos", category_id: trabalho.id},
+    # Sem categoria
+    %{slug: "DOTF", name: "Dotfiles", status: :in_progress},
+    %{slug: "LAB", name: "Experimentos", description: "Testes soltos e protótipos."}
+  ]
+
+  for attrs <- extras do
+    {:ok, _} = Projects.create_project(attrs, ctx)
+  end
 
   {:ok, repo_trilha} =
     Projects.create_repository(trilha, %{full_name: "freitaseric/trilha"}, ctx)
