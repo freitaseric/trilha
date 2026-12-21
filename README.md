@@ -1,20 +1,143 @@
-# Trilha
+# Trilha - O histórico dos seus projetos
 
-![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/freitaseric/trilha/ci.yml?label=ci)
+<p align="center">
+    <!-- Trilha Logo -->
+    <img alt="Trilha" src="priv/static/images/logo.svg" width="96" />
+    <br/>
+    <i>Tudo o que acontece em cada projeto, registrado com data, para responder "o que foi feito, o que atrasou, o que entregou" em qualquer período.</i>
+    <br/>
+    <br/>
+    <!-- Trilha Badges -->
+    <a href="https://github.com/freitaseric/trilha/actions/workflows/ci.yml" target="_blank">
+        <img alt="Trilha CI" src="https://img.shields.io/github/actions/workflow/status/freitaseric/trilha/ci.yml?style=flat-square&label=CI" />
+    </a>
+    <a href="https://github.com/freitaseric/trilha/blob/main/LICENSE" target="_blank">
+        <img alt="Trilha License" src="https://img.shields.io/github/license/freitaseric/trilha?color=162453&style=flat-square&label=Licença" />
+    </a>
+    <a href="https://github.com/freitaseric/trilha/pulls" target="_blank">
+        <img alt="Trilha Pull Requests" src="https://img.shields.io/github/issues-pr/freitaseric/trilha?color=162453&style=flat-square&label=PRs" />
+    </a>
+    <a href="https://github.com/freitaseric/trilha/issues" target="_blank">
+        <img alt="Trilha Issues" src="https://img.shields.io/github/issues/freitaseric/trilha?color=162453&style=flat-square&label=Issues" />
+    </a>
+    <a href="https://github.com/freitaseric/trilha/stargazers" target="_blank">
+        <img alt="Trilha Stargazers" src="https://img.shields.io/github/stars/freitaseric/trilha?color=162453&style=flat-square&label=Stars" />
+    </a>
+    <br/>
+    <!-- Trilha Links -->
+    <a href="docs/ESPECIFICACAO.md">Especificação</a> |
+    <a href="docs/MAPEAMENTO_PROTOTIPO.md">Protótipo × app</a> |
+    <a href="https://github.com/freitaseric/trilha">GitHub</a>
+    <br/>
+    <br/>
+    <!-- Trilha Snapshot -->
+    <kbd>
+        <img alt="Trilha Snapshot" src="priv/static/images/screenshot-wide.png" />
+    </kbd>
+</p>
 
-To start your Phoenix server:
+## Por que o Trilha?
 
-- Run `mix setup` to install and setup dependencies
-- Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+Quem toca vários projetos ao mesmo tempo perde o fio: o que entrou em produção na semana passada, qual issue ficou aberta, quando foi o último deploy. Essas respostas estão espalhadas entre commits, pull requests, releases e a memória de cada um.
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+O Trilha junta tudo em um **histórico confiável** por projeto e transforma esse histórico em **relatórios por período**. A digitação é mínima: a maior parte das informações chega sozinha, vinda do GitHub, de agentes de IA e de outras automações.
 
-Ready to run in production? Please [check our deployment guides](https://phoenix.hexdocs.pm/deployment.html).
+> Se o projeto for útil para você, **deixe uma estrela ⭐** e **faça um fork 🤞**!
 
-## Learn more
+## Funcionalidades
 
-- Official website: https://www.phoenixframework.org/
-- Guides: https://phoenix.hexdocs.pm/overview.html
-- Docs: https://phoenix.hexdocs.pm
-- Forum: https://elixirforum.com/c/phoenix-forum
-- Source: https://github.com/phoenixframework/phoenix
+- Projetos organizados por categoria
+  - Sigla, status, datas de início e de fim previsto
+- Repositórios do GitHub ligados a cada projeto
+  - Commits, pull requests, issues, releases, milestones e Actions em um só lugar
+- Linha do tempo de atividades
+  - Filtro por origem e busca, com a data do fato e quem o fez
+- Registro de deployments
+  - Ambiente (dev, stage, prod), status e commit de cada entrega
+- Busca global e atalhos de teclado
+  - Atalhos que se adaptam ao sistema (⌘ no macOS, Ctrl nos demais)
+- Tema claro e escuro
+  - Interface em pt-BR, feita com LiveView, Tailwind e daisyUI
+
+Em andamento: sincronização periódica com a API do GitHub, relatório por período (Markdown e CSV), fila de sugestões do agente e backup. Os detalhes estão na [especificação](docs/ESPECIFICACAO.md).
+
+## Começando
+
+O Trilha é um app [Phoenix](https://www.phoenixframework.org/) com banco PostgreSQL. Ele foi pensado para rodar em uma máquina sua, de um usuário só, acessível pela VPN.
+
+### Requisitos
+
+- Elixir 1.17 ou mais novo (o CI usa Elixir 1.20 e OTP 29)
+- Docker com Docker Compose, para subir o PostgreSQL
+- macOS ou Linux
+
+### Rodando localmente
+
+Copie o arquivo de ambiente e preencha as credenciais do banco. Em desenvolvimento, o app usa `postgres` como usuário e senha:
+
+```sh
+cp .env.example .env
+```
+
+Suba o banco:
+
+```sh
+docker compose up -d --wait db
+```
+
+Instale as dependências, crie o banco com os dados de exemplo e compile os assets:
+
+```sh
+mix setup
+```
+
+Inicie o servidor:
+
+```sh
+mix phx.server
+```
+
+ou, dentro do IEx:
+
+```sh
+iex -S mix phx.server
+```
+
+Depois abra [`localhost:4000`](http://localhost:4000) no navegador.
+
+### Testes
+
+```sh
+mix test
+```
+
+Antes de abrir um pull request, rode o mesmo conjunto de verificações do CI (compilação sem avisos, formatação e testes):
+
+```sh
+mix precommit
+```
+
+### Recriando o banco
+
+Apaga o banco, cria de novo e roda as seeds:
+
+```sh
+mix ecto.reset
+```
+
+## Contribuindo
+
+Ideias, bugs e pull requests são bem-vindos. Antes de começar algo grande, abra uma [issue](https://github.com/freitaseric/trilha/issues) para conversarmos sobre a proposta.
+
+1. Faça um fork e crie um branch a partir de `main`
+2. Faça a mudança, com testes
+3. Rode `mix precommit` e corrija o que aparecer
+4. Abra o pull request descrevendo o que mudou e por quê
+
+Ao participar, você concorda em seguir o [Código de Conduta](CODE_OF_CONDUCT.md). Para relatar uma vulnerabilidade, siga a [Política de Segurança](SECURITY.md) e não abra uma issue pública.
+
+## Licença
+
+Distribuído sob a [Apache License 2.0](LICENSE).
+
+Copyright 2026 freitaseric
