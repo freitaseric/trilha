@@ -1,4 +1,4 @@
-const CACHE = "trilha-v1";
+const CACHE = "trilha-v2";
 const STATIC = ["/assets/", "/images/"];
 
 self.addEventListener("install", () => {
