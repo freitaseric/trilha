@@ -25,6 +25,7 @@
     </a>
     <br/>
     <!-- Trilha Links -->
+    <a href="docs/API.md">API</a> |
     <a href="docs/ESPECIFICACAO.md">Especificação</a> |
     <a href="docs/MAPEAMENTO_PROTOTIPO.md">Protótipo × app</a> |
     <a href="https://github.com/freitaseric/trilha">GitHub</a>
@@ -40,7 +41,9 @@
 
 Quem toca vários projetos ao mesmo tempo perde o fio: o que entrou em produção na semana passada, qual issue ficou aberta, quando foi o último deploy. Essas respostas estão espalhadas entre commits, pull requests, releases e a memória de cada um.
 
-O Trilha junta tudo em um **histórico confiável** por projeto e transforma esse histórico em **relatórios por período**. A digitação é mínima: a maior parte das informações chega sozinha, vinda do GitHub, de agentes de IA e de outras automações.
+O Trilha junta tudo em um **histórico confiável** por projeto. Você registra o principal pela interface, e o resto chega pela [API](docs/API.md): um script, um agente de IA ou outra automação sua envia issues, pull requests e deployments.
+
+> **Estado atual:** versão inicial, já utilizável. O Trilha ainda **não** busca dados no GitHub sozinho nem gera relatórios; veja o que está [em andamento](#funcionalidades). Enquanto isso, a documentação da API traz um [script pronto](docs/API.md#importar-do-github) que importa issues e pull requests.
 
 > Se o projeto for útil para você, **deixe uma estrela ⭐** e **faça um fork 🤞**!
 
@@ -48,9 +51,12 @@ O Trilha junta tudo em um **histórico confiável** por projeto e transforma ess
 
 - Projetos organizados por categoria
   - Sigla, status, datas de início e de fim previsto
-- Repositórios do GitHub ligados a cada projeto
-  - Commits, pull requests, issues, releases, milestones e Actions em um só lugar
-- Linha do tempo de atividades
+- Repositórios ligados a cada projeto
+  - Página do projeto com o último deployment de cada ambiente
+  - Commits, pull requests, issues, releases, milestones e Actions recebidos pela API
+- API HTTP com token
+  - Leitura e escrita de tudo, com registro de quem fez cada mudança
+- Linha do tempo de atividades, atualizada na hora
   - Filtro por origem e busca, com a data do fato e quem o fez
 - Registro de deployments
   - Ambiente (dev, stage, prod), status e commit de cada entrega
@@ -59,7 +65,7 @@ O Trilha junta tudo em um **histórico confiável** por projeto e transforma ess
 - Tema claro e escuro
   - Interface em pt-BR, feita com LiveView, Tailwind e daisyUI
 
-Em andamento: sincronização periódica com a API do GitHub, relatório por período (Markdown e CSV), fila de sugestões do agente e backup. Os detalhes estão na [especificação](docs/ESPECIFICACAO.md).
+Em andamento: sincronização periódica com a API do GitHub, relatório por período (Markdown e CSV), fila de sugestões do agente e backup automático. Os detalhes estão na [especificação](docs/ESPECIFICACAO.md).
 
 ## Começando
 
@@ -105,6 +111,12 @@ iex -S mix phx.server
 
 Depois abra [`localhost:4000`](http://localhost:4000) no navegador.
 
+As horas aparecem no fuso `America/Boa_Vista`. Para usar outro, defina `TRILHA_TIMEZONE`:
+
+```sh
+TRILHA_TIMEZONE=America/Sao_Paulo mix phx.server
+```
+
 ### Testes
 
 ```sh
@@ -133,9 +145,19 @@ Precisa só de Docker e de uma conta no [Tailscale](https://tailscale.com) com M
 git clone https://github.com/freitaseric/trilha.git && cd trilha && ./install.sh
 ```
 
-O script pede a chave e o seu login do Tailscale, gera as senhas no `.env`, sobe banco, app e Tailscale com Docker Compose e mostra o link `https://trilha.<sua-tailnet>.ts.net`. O mesmo link funciona nesta máquina e em qualquer aparelho seu na tailnet. Para atualizar, rode `git pull && ./install.sh` de novo.
+O script pede a chave e o seu login do Tailscale, gera as senhas e detecta o fuso no `.env`, sobe banco, app e Tailscale com Docker Compose e mostra o link `https://trilha.<sua-tailnet>.ts.net`. O mesmo link funciona nesta máquina e em qualquer aparelho seu na tailnet. Para atualizar, rode `git pull && ./install.sh` de novo.
 
 Para pular as perguntas, passe as variáveis: `TS_AUTHKEY=tskey-... TAILSCALE_ALLOWED_LOGINS=voce@gmail.com ./install.sh`.
+
+### Backup
+
+Ainda não há backup automático. Para salvar uma cópia do banco instalado com Docker:
+
+```sh
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > trilha.dump
+```
+
+O arquivo contém todos os seus dados: guarde-o fora desta máquina e não o envie para o repositório.
 
 ### Acesso pela VPN sem Docker
 
@@ -150,6 +172,7 @@ O app fica em `https://<nome-da-máquina>.<sua-tailnet>.ts.net`. Variáveis de a
 - `PHX_HOST`: o nome completo acima
 - `TAILSCALE_ALLOWED_LOGINS`: logins do Tailscale que podem entrar, separados por vírgula. Vazio, ninguém entra
 - `TRILHA_API_TOKEN`: token da API para quem chama `127.0.0.1` direto, como o agente (`Authorization: Bearer <token>`)
+- `TRILHA_TIMEZONE`: fuso em que as horas aparecem, como `America/Sao_Paulo`. Vazio, usa `America/Boa_Vista`
 
 ## Contribuindo
 

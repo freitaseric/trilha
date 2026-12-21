@@ -7,6 +7,8 @@ defmodule Trilha.Application do
 
   @impl true
   def start(_type, _args) do
+    Trilha.LocalTime.validate_timezone!()
+
     children = [
       TrilhaWeb.Telemetry,
       Trilha.Repo,

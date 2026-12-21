@@ -37,4 +37,7 @@ npm-debug.log
 
 .env
 
+# Backups do banco
+*.dump
+
 .DS_Store

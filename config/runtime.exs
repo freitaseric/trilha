@@ -23,6 +23,11 @@ end
 config :trilha, TrilhaWeb.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
+# Nos testes vale sempre o fuso de config.exs. Vazio conta como ausente (docker-compose.yaml).
+if config_env() != :test and System.get_env("TRILHA_TIMEZONE", "") != "" do
+  config :trilha, timezone: System.fetch_env!("TRILHA_TIMEZONE")
+end
+
 if config_env() == :dev do
   # Reload browser tabs when matching files change.
   config :trilha, TrilhaWeb.Endpoint,

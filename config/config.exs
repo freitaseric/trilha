@@ -9,7 +9,8 @@ import Config
 
 config :trilha,
   ecto_repos: [Trilha.Repo],
-  generators: [timestamp_type: :utc_datetime, binary_id: true]
+  generators: [timestamp_type: :utc_datetime, binary_id: true],
+  timezone: "America/Boa_Vista"
 
 # Configure the endpoint
 config :trilha, TrilhaWeb.Endpoint,

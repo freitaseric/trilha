@@ -32,6 +32,7 @@ ensure POSTGRES_USER "echo trilha"
 ensure POSTGRES_PASSWORD "openssl rand -hex 16"
 ensure SECRET_KEY_BASE "openssl rand -base64 48 | tr -d '\n'"
 ensure TRILHA_API_TOKEN "openssl rand -hex 24"
+ensure TRILHA_TIMEZONE "readlink /etc/localtime | sed -n 's|.*/zoneinfo/||p'" "Seu fuso horário (ex.: America/Sao_Paulo)"
 ensure TAILSCALE_ALLOWED_LOGINS "" "Seu login do Tailscale (ex.: voce@gmail.com; vários separados por vírgula)"
 
 # A chave só é usada no primeiro login; depois o estado fica no volume tsstate.

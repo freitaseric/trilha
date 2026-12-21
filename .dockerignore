@@ -47,3 +47,4 @@ erl_crash.dump
 
 # Segredos
 .env
+*.dump

@@ -55,6 +55,7 @@ services:
       PHX_LISTEN_ALL: "true"
       TAILSCALE_ALLOWED_LOGINS: ${TAILSCALE_ALLOWED_LOGINS:-}
       TRILHA_API_TOKEN: ${TRILHA_API_TOKEN:-}
+      TRILHA_TIMEZONE: ${TRILHA_TIMEZONE:-}
     depends_on:
       db:
         condition: service_healthy
