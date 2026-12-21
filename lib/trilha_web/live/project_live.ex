@@ -4,8 +4,6 @@ defmodule TrilhaWeb.ProjectLive do
   alias Trilha.Projects
   alias Trilha.Projects.Project
 
-  @context %{actor_type: :user, actor_name: "Eric", source: :web}
-
   @impl true
   def mount(_params, _session, socket),
     do:
@@ -46,7 +44,7 @@ defmodule TrilhaWeb.ProjectLive do
 
   @impl true
   def handle_event("save_project", %{"project" => params}, socket) do
-    case save_project(socket.assigns.editing, params) do
+    case save_project(socket.assigns.editing, params, context(socket)) do
       {:ok, _} -> {:noreply, socket |> assign(:form, nil) |> load_projects()}
       {:error, changeset} -> {:noreply, assign(socket, :form, to_form(changeset))}
     end
@@ -75,8 +73,15 @@ defmodule TrilhaWeb.ProjectLive do
   defp open_form(socket, project),
     do: assign(socket, editing: project, form: to_form(Project.changeset(project)))
 
-  defp save_project(%Project{id: nil}, params), do: Projects.create_project(params, @context)
-  defp save_project(project, params), do: Projects.update_project(project, params, @context)
+  defp save_project(%Project{id: nil}, params, context),
+    do: Projects.create_project(params, context)
+
+  defp save_project(project, params, context),
+    do: Projects.update_project(project, params, context)
+
+  # Quem fez a ação pela web: o nome que o Tailscale mandou (ou o login).
+  defp context(socket),
+    do: %{actor_type: :user, actor_name: socket.assigns.current_scope.name, source: :web}
 
   defp load_projects(socket) do
     all = Projects.list_projects()

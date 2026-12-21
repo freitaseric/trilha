@@ -27,9 +27,12 @@ defmodule TrilhaWeb.TailscaleAuth do
     login = login(conn)
 
     if allowed?(login) do
+      name = header(conn, "tailscale-user-name") || login
+
       conn
       |> put_session(:tailscale_login, login)
-      |> assign(:current_scope, %{login: login})
+      |> put_session(:tailscale_name, name)
+      |> assign(:current_scope, %{login: login, name: name})
     else
       conn |> send_resp(:forbidden, "Acesso negado") |> halt()
     end
@@ -39,7 +42,8 @@ defmodule TrilhaWeb.TailscaleAuth do
     login = session["tailscale_login"]
 
     if allowed?(login) do
-      {:cont, Phoenix.Component.assign(socket, :current_scope, %{login: login})}
+      scope = %{login: login, name: session["tailscale_name"] || login}
+      {:cont, Phoenix.Component.assign(socket, :current_scope, scope)}
     else
       {:halt, Phoenix.LiveView.redirect(socket, to: "/")}
     end
@@ -48,9 +52,33 @@ defmodule TrilhaWeb.TailscaleAuth do
   defp allowed?(nil), do: false
   defp allowed?(login), do: login in Application.get_env(:trilha, :allowed_logins, [])
 
-  defp login(conn) do
-    List.first(get_req_header(conn, "tailscale-user-login")) || dev_login()
+  defp login(conn), do: header(conn, "tailscale-user-login") || dev_login()
+
+  defp header(conn, key) do
+    case get_req_header(conn, key) do
+      [value | _] when value != "" -> decode_q(value)
+      _ -> nil
+    end
   end
+
+  # O serve codifica valores com acento em RFC 2047 ("=?utf-8?q?=C3=89ric?="),
+  # às vezes em várias palavras separadas por espaço. ASCII puro vem como está.
+  defp decode_q("=?" <> _ = value) do
+    decoded =
+      ~r/=\?utf-8\?q\?(.*?)\?=/i
+      |> Regex.scan(value, capture: :all_but_first)
+      |> Enum.map_join(fn [text] ->
+        text
+        |> String.replace("_", " ")
+        |> then(
+          &Regex.replace(~r/=([0-9A-F]{2})/i, &1, fn _, hex -> <<String.to_integer(hex, 16)>> end)
+        )
+      end)
+
+    if decoded != "" and String.valid?(decoded), do: decoded, else: value
+  end
+
+  defp decode_q(value), do: value
 
   defp dev_login, do: Application.get_env(:trilha, :dev_tailscale_login)
 

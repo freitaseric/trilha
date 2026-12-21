@@ -22,6 +22,23 @@ defmodule TrilhaWeb.TailscaleAuthTest do
 
       assert html_response(conn, 200)
       assert get_session(conn, :tailscale_login) == "test@local"
+      # sem Tailscale-User-Name, o nome cai para o login
+      assert get_session(conn, :tailscale_name) == "test@local"
+    end
+
+    test "decodifica o nome com acento (RFC 2047), inclusive em várias palavras", %{conn: conn} do
+      for encoded <- [
+            "=?utf-8?q?=C3=89ric_Freitas?=",
+            "=?utf-8?q?=C3=89ric?= =?utf-8?q?_Freitas?="
+          ] do
+        conn = conn |> put_req_header("tailscale-user-name", encoded) |> get(~p"/")
+        assert get_session(conn, :tailscale_name) == "Éric Freitas"
+      end
+    end
+
+    test "nome em ASCII chega como está", %{conn: conn} do
+      conn = conn |> put_req_header("tailscale-user-name", "Eric Freitas") |> get(~p"/")
+      assert get_session(conn, :tailscale_name) == "Eric Freitas"
     end
   end
 
@@ -32,12 +49,12 @@ defmodule TrilhaWeb.TailscaleAuthTest do
     end
 
     test "com login permitido na sessão, segue" do
-      session = %{"tailscale_login" => "test@local"}
+      session = %{"tailscale_login" => "test@local", "tailscale_name" => "Eric"}
 
       assert {:cont, socket} =
                TailscaleAuth.on_mount(:require_login, %{}, session, %Phoenix.LiveView.Socket{})
 
-      assert socket.assigns.current_scope == %{login: "test@local"}
+      assert socket.assigns.current_scope == %{login: "test@local", name: "Eric"}
     end
   end
 
