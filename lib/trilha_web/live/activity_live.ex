@@ -88,9 +88,9 @@ defmodule TrilhaWeb.ActivityLive do
 
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <.link :if={activity.project} navigate={~p"/projects/#{activity.project.slug}"}>
-                    <.badge outline class="badge-sm font-mono">{activity.project.slug}</.badge>
-                  </.link>
+                  <.badge :if={activity.project} outline class="badge-sm font-mono">
+                    {activity.project.slug}
+                  </.badge>
                   <span class="font-semibold text-sm text-base-content">{activity.title}</span>
                 </div>
 
