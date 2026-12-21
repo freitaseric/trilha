@@ -79,8 +79,14 @@ if config_env() == :prod do
     http: [
       # Só localhost: o acesso de fora chega pelo `tailscale serve`, e o
       # TrilhaWeb.TailscaleAuth depende disso para confiar no cabeçalho de login.
-      ip: {127, 0, 0, 1}
+      # No Docker o "localhost" é a rede do contêiner do Tailscale, e o compose
+      # publica a porta só no 127.0.0.1 da máquina: PHX_LISTEN_ALL=true lá.
+      ip:
+        if(System.get_env("PHX_LISTEN_ALL") in ~w(true 1), do: {0, 0, 0, 0}, else: {127, 0, 0, 1})
     ],
+    # Aceita o host que chegou na requisição, então PHX_HOST não precisa bater
+    # com o nome da máquina na tailnet para o LiveView conectar.
+    check_origin: :conn,
     secret_key_base: secret_key_base
 
   config :trilha,

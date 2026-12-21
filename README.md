@@ -125,7 +125,19 @@ Apaga o banco, cria de novo e roda as seeds:
 mix ecto.reset
 ```
 
-### Acesso pela VPN (produção)
+### Hospedando com um comando
+
+Precisa só de Docker e de uma conta no [Tailscale](https://tailscale.com) com MagicDNS e HTTPS ligados (em *DNS* no painel). Gere uma chave em [Settings → Keys](https://login.tailscale.com/admin/settings/keys) e rode:
+
+```sh
+git clone https://github.com/freitaseric/trilha.git && cd trilha && ./install.sh
+```
+
+O script pede a chave e o seu login do Tailscale, gera as senhas no `.env`, sobe banco, app e Tailscale com Docker Compose e mostra o link `https://trilha.<sua-tailnet>.ts.net`. O mesmo link funciona nesta máquina e em qualquer aparelho seu na tailnet. Para atualizar, rode `git pull && ./install.sh` de novo.
+
+Para pular as perguntas, passe as variáveis: `TS_AUTHKEY=tskey-... TAILSCALE_ALLOWED_LOGINS=voce@gmail.com ./install.sh`.
+
+### Acesso pela VPN sem Docker
 
 Em produção o Phoenix escuta só em `127.0.0.1`, e o acesso de fora chega pelo Tailscale:
 

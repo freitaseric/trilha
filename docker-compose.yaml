@@ -1,11 +1,14 @@
 name: trilha
 
+# Desenvolvimento: `docker compose up -d --wait db` sobe só o banco.
+# Servidor completo (app + Tailscale): `./install.sh`, que usa o perfil "server".
+
 services:
   db:
     image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-trilha}
       POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=pt-BR --encoding=UTF8
@@ -22,6 +25,42 @@ services:
       retries: 20
       start_period: 10s
 
+  # Põe a máquina na tailnet e faz o `tailscale serve` com HTTPS para o app.
+  tailscale:
+    profiles: [server]
+    image: tailscale/tailscale:stable
+    restart: unless-stopped
+    hostname: trilha
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tsstate:/var/lib/tailscale
+      - ./rel/serve.json:/config/serve.json:ro
+    ports:
+      # API local para o agente (Bearer token), só nesta máquina.
+      - "127.0.0.1:4000:4000"
+
+  app:
+    profiles: [server]
+    build: .
+    restart: unless-stopped
+    # Mesma rede do Tailscale: o serve chega no app por 127.0.0.1:4000.
+    network_mode: service:tailscale
+    command: ["sh", "-c", "bin/migrate && exec bin/server"]
+    environment:
+      DATABASE_URL: ecto://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db/${POSTGRES_DB:-trilha}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:-}
+      PHX_LISTEN_ALL: "true"
+      TAILSCALE_ALLOWED_LOGINS: ${TAILSCALE_ALLOWED_LOGINS:-}
+      TRILHA_API_TOKEN: ${TRILHA_API_TOKEN:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      tailscale:
+        condition: service_started
 
 volumes:
   pgdata:
+  tsstate:
