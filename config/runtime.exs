@@ -77,13 +77,16 @@ if config_env() == :prod do
   config :trilha, TrilhaWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [
-      # Enable IPv6 and bind on all interfaces.
-      # Set it to  {0, 0, 0, 0, 0, 0, 0, 1} for local network only access.
-      # See the documentation on https://bandit.hexdocs.pm/Bandit.html#t:options/0
-      # for details about using IPv6 vs IPv4 and loopback vs public addresses.
-      ip: {0, 0, 0, 0, 0, 0, 0, 0}
+      # Só localhost: o acesso de fora chega pelo `tailscale serve`, e o
+      # TrilhaWeb.TailscaleAuth depende disso para confiar no cabeçalho de login.
+      ip: {127, 0, 0, 1}
     ],
     secret_key_base: secret_key_base
+
+  config :trilha,
+    allowed_logins:
+      System.get_env("TAILSCALE_ALLOWED_LOGINS", "") |> String.split(",", trim: true),
+    api_token: System.get_env("TRILHA_API_TOKEN")
 
   # ## SSL Support
   #

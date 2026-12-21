@@ -254,7 +254,7 @@ defmodule TrilhaWeb.Api.RepositoryControllerTest do
   describe "identificação de quem chama" do
     test "criar, que grava histórico, exige os headers de autoria", %{project: project} do
       conn =
-        post(build_conn(), ~p"/api/projects/#{project}/repositories",
+        post(build_authed_conn(), ~p"/api/projects/#{project}/repositories",
           repository: %{full_name: "eu/x"}
         )
 
@@ -264,7 +264,7 @@ defmodule TrilhaWeb.Api.RepositoryControllerTest do
 
     test "editar e excluir funcionam sem os headers", %{project: project} do
       repository = repository_fixture(project)
-      conn = build_conn()
+      conn = build_authed_conn()
 
       assert conn
              |> patch(~p"/api/repositories/#{repository}", repository: %{default_branch: "main"})

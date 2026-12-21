@@ -206,8 +206,8 @@ Estas escolhas valem até haver um motivo concreto para mudar. Revistas em 07/12
 | Sincronização | Consulta periódica à API do GitHub primeiro, porque o servidor só escuta na VPN. Webhooks e Actions ficam para depois e usam a mesma entrada.        |
 | Jobs         | Oban: sincronização, rotina do agente e backup.                                                                                                       |
 | Interface    | LiveView + Tailwind do gerador. Sem biblioteca de componentes.                                                                                        |
-| Autenticação | `phx.gen.auth` para você; token de API separado (revogável) para o agente.                                                                            |
-| Rede         | Escutar só na interface da VPN. Sem proxy reverso, sem domínio público.                                                                               |
+| Autenticação | Você entra pelo login do Tailscale (lista em `TAILSCALE_ALLOWED_LOGINS`); o agente usa o token de API (`TRILHA_API_TOKEN`, a tornar revogável).          |
+| Rede         | Phoenix só em `127.0.0.1`, exposto na tailnet pelo `tailscale serve` (HTTPS e nome do MagicDNS). Login pelo cabeçalho `Tailscale-User-Login`. Sem domínio público. |
 | Deploy       | `mix release` + systemd na Dell. Sem Docker.                                                                                                          |
 | Backup       | `pg_dump` diário + cópia para fora da máquina; restauração testada ao menos uma vez.                                                                  |
 | Testes       | ExUnit, nos contextos (seção 14).                                                                                                                     |

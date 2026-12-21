@@ -75,3 +75,5 @@ config :phoenix_live_view,
 
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
+
+config :trilha, dev_tailscale_login: "dev@local", allowed_logins: ["dev@local"]

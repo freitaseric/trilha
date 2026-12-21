@@ -8,10 +8,12 @@ defmodule TrilhaWeb.Router do
     plug :put_root_layout, html: {TrilhaWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    plug TrilhaWeb.TailscaleAuth
   end
 
   pipeline :api do
     plug :accepts, ["json"]
+    plug TrilhaWeb.TailscaleAuth, :api
   end
 
   pipeline :actor do
@@ -21,9 +23,11 @@ defmodule TrilhaWeb.Router do
   scope "/", TrilhaWeb do
     pipe_through :browser
 
-    live "/", ProjectLive
-    live "/activity", ActivityLive
-    live "/categories", CategoryLive
+    live_session :authenticated, on_mount: {TrilhaWeb.TailscaleAuth, :require_login} do
+      live "/", ProjectLive
+      live "/activity", ActivityLive
+      live "/categories", CategoryLive
+    end
   end
 
   # Rotas que não gravam histórico: não pedem identificação de quem chama.

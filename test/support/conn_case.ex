@@ -33,6 +33,13 @@ defmodule TrilhaWeb.ConnCase do
 
   setup tags do
     Trilha.DataCase.setup_sandbox(tags)
-    {:ok, conn: Phoenix.ConnTest.build_conn()}
+
+    {:ok, conn: build_authed_conn()}
+  end
+
+  @doc "Conn novo, já com o login do Tailscale permitido em config/test.exs."
+  def build_authed_conn do
+    Phoenix.ConnTest.build_conn()
+    |> Plug.Conn.put_req_header("tailscale-user-login", "test@local")
   end
 end

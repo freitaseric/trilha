@@ -289,14 +289,14 @@ defmodule TrilhaWeb.Api.ItemControllerTest do
 
   describe "identificação de quem chama" do
     test "o upsert, que grava histórico, exige os headers de autoria", %{repository: repository} do
-      assert build_conn() |> upsert(repository, @issue) |> json_response(400)
+      assert build_authed_conn() |> upsert(repository, @issue) |> json_response(400)
       assert Github.list_items(repository) == []
     end
 
     test "excluir funciona sem os headers", %{repository: repository} do
       item = item_fixture(repository)
 
-      assert build_conn() |> delete(~p"/api/items/#{item}") |> response(204)
+      assert build_authed_conn() |> delete(~p"/api/items/#{item}") |> response(204)
       assert Github.list_items(repository) == []
     end
   end

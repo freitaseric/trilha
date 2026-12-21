@@ -125,6 +125,20 @@ Apaga o banco, cria de novo e roda as seeds:
 mix ecto.reset
 ```
 
+### Acesso pela VPN (produção)
+
+Em produção o Phoenix escuta só em `127.0.0.1`, e o acesso de fora chega pelo Tailscale:
+
+```sh
+sudo tailscale serve --bg 4000
+```
+
+O app fica em `https://<nome-da-máquina>.<sua-tailnet>.ts.net`. Variáveis de ambiente do release:
+
+- `PHX_HOST`: o nome completo acima
+- `TAILSCALE_ALLOWED_LOGINS`: logins do Tailscale que podem entrar, separados por vírgula. Vazio, ninguém entra
+- `TRILHA_API_TOKEN`: token da API para quem chama `127.0.0.1` direto, como o agente (`Authorization: Bearer <token>`)
+
 ## Contribuindo
 
 Ideias, bugs e pull requests são bem-vindos. Antes de começar algo grande, abra uma [issue](https://github.com/freitaseric/trilha/issues) para conversarmos sobre a proposta.

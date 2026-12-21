@@ -388,7 +388,7 @@ defmodule TrilhaWeb.Api.DeploymentControllerTest do
       repository: repository
     } do
       deployment = deployment_fixture(repository)
-      conn = build_conn()
+      conn = build_authed_conn()
 
       assert conn
              |> post(~p"/api/repositories/#{repository}/deployments", deployment: @valid_attrs)
@@ -404,7 +404,7 @@ defmodule TrilhaWeb.Api.DeploymentControllerTest do
     test "excluir funciona sem os headers", %{project: project, repository: repository} do
       deployment = deployment_fixture(repository)
 
-      assert build_conn() |> delete(~p"/api/deployments/#{deployment}") |> response(204)
+      assert build_authed_conn() |> delete(~p"/api/deployments/#{deployment}") |> response(204)
       assert Projects.list_deployments(project) == []
     end
   end
