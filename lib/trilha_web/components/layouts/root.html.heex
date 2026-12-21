@@ -21,31 +21,6 @@
     </script>
   </head>
   <body>
-    <header
-      id="titlebar"
-      class="hidden wco:inline-flex fixed z-50 items-center justify-between px-3 left-[env(titlebar-area-x,0)] top-[env(titlebar-area-y,0)] w-[env(titlebar-area-width,100%)] h-[env(titlebar-area-height,40px)] bg-base-300 text-base-content app-drag"
-    >
-      <div class="inline-flex items-center gap-2.5">
-        <.logo />
-        <span class="font-bold">Trilha</span>
-      </div>
-      <.input
-        name="q"
-        value=""
-        type="search"
-        icon_name="hero-magnifying-glass"
-        placeholder="Buscar..."
-        class="app-no-drag hidden lg:flex input-sm"
-        wrapper_class="mb-0"
-        shortcut="mod+k"
-      />
-      <.icon_button
-        class="app-no-drag btn-sm lg:hidden"
-        icon_name="hero-magnifying-glass"
-        ghost
-        label="Pesquisar"
-      />
-    </header>
     {@inner_content}
   </body>
 </html>

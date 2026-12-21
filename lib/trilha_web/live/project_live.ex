@@ -4,7 +4,6 @@ defmodule TrilhaWeb.ProjectLive do
   alias Trilha.Projects
   alias Trilha.Projects.Project
 
-  # shortcut: ator fixo, trocar pelo usuário logado quando houver autenticação.
   @context %{actor_type: :user, actor_name: "Eric", source: :web}
 
   @impl true
@@ -16,6 +15,7 @@ defmodule TrilhaWeb.ProjectLive do
        |> assign(form: nil, editing: nil, deleting: nil, impact: nil)
        |> assign(:categories, Projects.list_categories())
        |> assign(:selected_category, "todas")
+       |> assign(:search, "")
        |> load_projects()}
 
   @impl true
@@ -25,6 +25,10 @@ defmodule TrilhaWeb.ProjectLive do
        socket
        |> assign(:selected_category, id)
        |> load_projects()}
+
+  @impl true
+  def handle_event("search", %{"q" => q}, socket),
+    do: {:noreply, socket |> assign(:search, q) |> load_projects()}
 
   @impl true
   def handle_event("new_project", _params, socket),
@@ -84,6 +88,9 @@ defmodule TrilhaWeb.ProjectLive do
         id -> Enum.filter(all, &(&1.category_id == id))
       end
 
+    term = normalize(String.trim(socket.assigns.search))
+    shown = Enum.filter(shown, &matches?(&1, term))
+
     socket
     |> assign(:projects, shown)
     |> assign(:counts, Enum.frequencies_by(all, & &1.category_id))
@@ -91,18 +98,41 @@ defmodule TrilhaWeb.ProjectLive do
     |> assign(:has_uncategorized, Enum.any?(all, &is_nil(&1.category_id)))
   end
 
+  defp matches?(project, term) do
+    [project.name, project.slug, project.description]
+    |> Enum.concat(Enum.map(project.repositories, & &1.full_name))
+    |> Enum.any?(&String.contains?(normalize(&1 || ""), term))
+  end
+
+  defp normalize(text),
+    do: text |> String.normalize(:nfd) |> String.replace(~r/\p{Mn}/u, "") |> String.downcase()
+
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} active={:projects}>
+    <Layouts.app flash={@flash} active={:projects} search={@search}>
+      <:titlebar_action>
+        <.button
+          id="titlebar-new-project"
+          variant="primary"
+          class="btn-sm"
+          phx-click="new_project"
+          data-shortcut="n"
+        >
+          <.icon name="hero-plus" />
+          <span>Novo projeto</span>
+        </.button>
+      </:titlebar_action>
+
       <.header
         title="Projetos"
         subtitle="Repositórios, ambientes publicados e histórico de cada projeto."
       >
         <:action>
           <.button
+            id="new-project"
             variant="primary"
-            class="btn-sm inline-flex items-center justify-center gap-1.5"
+            class="btn-sm inline-flex items-center justify-center gap-1.5 wco:hidden"
             phx-click="new_project"
             data-shortcut="n"
           >
@@ -162,7 +192,11 @@ defmodule TrilhaWeb.ProjectLive do
       <.empty_view
         :if={@projects == []}
         title="Nenhum projeto aqui"
-        description="Não há projetos nesta categoria."
+        description={
+          if @search == "",
+            do: "Não há projetos nesta categoria.",
+            else: "Nenhum projeto corresponde à busca."
+        }
       >
         <:action>
           <.button variant="primary" class="btn-sm" phx-click="new_project">Novo projeto</.button>

@@ -22,7 +22,7 @@ defmodule TrilhaWeb.ProjectLiveTest do
 
   test "cria um projeto e mostra erro sem sigla", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
-    view |> element("button[data-shortcut=n]") |> render_click()
+    view |> element("#new-project") |> render_click()
 
     view |> form("#project-form", project: %{name: "Sem sigla"}) |> render_submit()
     assert has_element?(view, "#project-form")
@@ -30,6 +30,24 @@ defmodule TrilhaWeb.ProjectLiveTest do
     view |> form("#project-form", project: %{slug: "NOVO", name: "Novo"}) |> render_submit()
     refute has_element?(view, "#project-form")
     assert [%{slug: "NOVO"}] = Projects.list_projects()
+  end
+
+  test "as duas buscas filtram os projetos, ignorando acentos", %{conn: conn} do
+    project_fixture(%{name: "Gestão", slug: "GEST"})
+    project_fixture(%{name: "Outro", slug: "OUTR"})
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    for form <- ["#titlebar-search", "#sidebar-search"] do
+      view |> form(form, %{q: "gestao"}) |> render_change()
+      assert has_element?(view, "article", "Gestão")
+      refute has_element?(view, "article", "Outro")
+
+      view |> form(form, %{q: ""}) |> render_change()
+      assert has_element?(view, "article", "Outro")
+    end
+
+    view |> element("#titlebar-new-project") |> render_click()
+    assert has_element?(view, "#project-form")
   end
 
   test "só exclui depois de confirmar", %{conn: conn} do

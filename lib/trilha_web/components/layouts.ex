@@ -32,10 +32,38 @@ defmodule TrilhaWeb.Layouts do
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
 
   attr :active, :atom, required: true
+
+  attr :search, :string,
+    default: nil,
+    doc:
+      "current search term; `nil` hides the search boxes. The page handles the \"search\" event"
+
+  slot :titlebar_action,
+    doc: "the page's main action, shown in the window-controls-overlay titlebar"
+
   slot :inner_block, required: true
 
   def app(assigns) do
     ~H"""
+    <header
+      id="titlebar"
+      class="hidden wco:flex fixed z-50 items-center justify-between gap-3 px-3 left-[env(titlebar-area-x,0)] top-[env(titlebar-area-y,0)] w-[env(titlebar-area-width,100%)] h-[env(titlebar-area-height,40px)] bg-base-300 text-base-content app-drag"
+    >
+      <div class="inline-flex items-center gap-2.5">
+        <.logo />
+        <span class="font-bold">Trilha</span>
+      </div>
+      <.search_form
+        :if={@search}
+        id="titlebar-search"
+        value={@search}
+        class="app-no-drag flex-1 min-w-0 max-w-sm"
+        input_class="input-sm w-full"
+        wrapper_class="mb-0"
+      />
+      <div class="app-no-drag shrink-0">{render_slot(@titlebar_action)}</div>
+    </header>
+
     <div class="min-h-screen flex bg-base-200 text-base-content">
       <aside
         class="sidebar-rail hidden lg:flex fixed inset-y-0 left-0 w-59 bg-base-300/60 border-r border-base-300 flex-col px-4 py-5 z-30 wco:pt-[env(titlebar-area-height,40px)]"
@@ -51,14 +79,12 @@ defmodule TrilhaWeb.Layouts do
           </.link>
         </div>
 
-        <.input
-          name="q"
-          value=""
-          type="search"
-          icon_name="hero-magnifying-glass"
-          placeholder="Buscar..."
-          shortcut="mod+k"
-          class="mb-8 wco:hidden"
+        <.search_form
+          :if={@search}
+          id="sidebar-search"
+          value={@search}
+          class="mt-3 mb-5 wco:hidden"
+          wrapper_class="mb-0"
         />
 
         <nav class="flex-1 flex flex-col gap-2.5 wco:pt-2" aria-label="Navegação principal">
@@ -195,6 +221,32 @@ defmodule TrilhaWeb.Layouts do
       />
       <circle cx="16.5" cy="15.5" r="2" fill="var(--color-success)" />
     </svg>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :value, :string, required: true
+  attr :class, :string, required: true
+  attr :input_class, :string, default: nil
+  attr :wrapper_class, :string, default: nil
+
+  defp search_form(assigns) do
+    ~H"""
+    <form id={@id} class={@class} role="search" phx-change="search" phx-submit="search">
+      <.input
+        id={"#{@id}-input"}
+        name="q"
+        value={@value}
+        type="search"
+        icon_name="hero-magnifying-glass"
+        placeholder="Buscar..."
+        aria-label="Buscar"
+        shortcut="mod+k"
+        phx-debounce="200"
+        class={@input_class}
+        wrapper_class={@wrapper_class}
+      />
+    </form>
     """
   end
 

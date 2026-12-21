@@ -54,5 +54,9 @@ defmodule TrilhaWeb.ActivityLiveTest do
 
     view |> form("#filter-form", filters: %{q: "web"}) |> render_change()
     refute has_element?(view, "#activities", "Veio do mcp")
+
+    view |> form("#titlebar-search", %{q: "do mcp"}) |> render_change()
+    refute has_element?(view, "#activities", "Veio da web")
+    assert has_element?(view, "#activities", "Veio do mcp")
   end
 end
