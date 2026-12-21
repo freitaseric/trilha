@@ -20,7 +20,7 @@ defmodule Trilha.Projects do
 
   def get_category!(id), do: Repo.get!(Category, id)
 
-  def list_categories, do: Repo.all(Category)
+  def list_categories, do: Category |> order_by(:name) |> Repo.all()
 
   def update_category(%Category{} = category, attrs) do
     category
@@ -62,6 +62,8 @@ defmodule Trilha.Projects do
   end
 
   def get_project!(id), do: Repo.get!(Project, id)
+
+  def get_project_by_slug(slug), do: Repo.get_by(Project, slug: slug)
 
   def list_projects do
     Project
@@ -140,7 +142,15 @@ defmodule Trilha.Projects do
     end
   end
 
-  @doc "Conta o que o banco apaga em cascata junto com o projeto."
+  @doc "Conta o que o banco apaga em cascata junto com o projeto ou o repositório."
+  def delete_impact(%Repository{id: id}) do
+    %{
+      deployments: Repo.aggregate(from(d in Deployment, where: d.repository_id == ^id), :count),
+      github_items:
+        Repo.aggregate(from(i in Trilha.Github.Item, where: i.repository_id == ^id), :count)
+    }
+  end
+
   def delete_impact(%Project{id: id}) do
     repository_ids = from(r in Repository, where: r.project_id == ^id, select: r.id)
     deployments = from(d in Deployment, where: d.repository_id in subquery(repository_ids))
@@ -336,6 +346,7 @@ defmodule Trilha.Projects do
   defp transact_with_result(multi, result_key) do
     case Repo.transaction(multi) do
       {:ok, changes} ->
+        Activities.broadcast_created(changes.activity)
         {:ok, Map.fetch!(changes, result_key)}
 
       {:error, _operation, reason, _changes} ->

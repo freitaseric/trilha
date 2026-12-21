@@ -20,11 +20,15 @@ defmodule Trilha.Projects.Category do
 
   def icons, do: @icons
 
+  # A cor vai direto para atributos style: aceite só #rrggbb.
+  def color_format, do: ~r/^#[0-9A-Fa-f]{6}$/
+
   def changeset(category, params \\ %{}) do
     category
     |> cast(params, [:name, :description, :color, :icon_name])
     |> validate_required([:name])
     |> validate_inclusion(:icon_name, @icons)
+    |> validate_format(:color, color_format(), message: "use o formato #RRGGBB")
     |> unique_constraint([:name])
   end
 end

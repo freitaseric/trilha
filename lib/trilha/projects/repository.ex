@@ -20,6 +20,9 @@ defmodule Trilha.Projects.Repository do
     repository
     |> cast(params, [:full_name, :github_id, :default_branch])
     |> validate_required([:project_id, :full_name])
+    |> validate_format(:full_name, ~r/^[^\/\s]+\/[^\/\s]+$/,
+      message: "use o formato dono/repositório"
+    )
     |> unique_constraint(:github_id)
     |> unique_constraint([:project_id, :full_name], error_key: :full_name)
     |> assoc_constraint(:project)

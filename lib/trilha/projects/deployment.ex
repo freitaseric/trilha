@@ -37,7 +37,8 @@ defmodule Trilha.Projects.Deployment do
       :source,
       :deployed_at
     ])
-    |> unique_constraint([:repository_id, :external_id])
+    |> validate_format(:url, ~r/^https?:\/\/\S+$/i, message: "comece com http:// ou https://")
+    |> unique_constraint([:repository_id, :external_id], error_key: :external_id)
     |> assoc_constraint(:repository)
   end
 end

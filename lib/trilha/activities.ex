@@ -3,7 +3,8 @@ defmodule Trilha.Activities do
 
   alias Trilha.Repo
   alias Trilha.Activities.Activity
-  alias Trilha.Projects.Project
+  alias Trilha.Github.Item
+  alias Trilha.Projects.{Deployment, Project, Repository}
 
   @default_limit 50
   @max_limit 100
@@ -23,10 +24,22 @@ defmodule Trilha.Activities do
     |> Activity.changeset(attrs)
   end
 
+  @topic "activities"
+
+  def subscribe, do: Phoenix.PubSub.subscribe(Trilha.PubSub, @topic)
+
+  @doc "Avisa as telas abertas. Chame só depois do commit: antes, elas não achariam a atividade."
+  def broadcast_created(nil), do: :ok
+
+  def broadcast_created(%Activity{} = activity),
+    do: Phoenix.PubSub.broadcast(Trilha.PubSub, @topic, {:activity_created, activity})
+
   def create_activity(%Project{} = project, attrs, execution_context) do
-    project
-    |> activity_changeset(attrs, execution_context)
-    |> Repo.insert()
+    with {:ok, activity} <-
+           project |> activity_changeset(attrs, execution_context) |> Repo.insert() do
+      broadcast_created(activity)
+      {:ok, activity}
+    end
   end
 
   def list_activities(%Project{} = project, opts \\ []) when is_list(opts) do
@@ -80,6 +93,22 @@ defmodule Trilha.Activities do
     Activity
     |> where(subject_type: ^subject_type, subject_id: ^subject_id, event: ^event)
     |> Repo.exists?()
+  end
+
+  @doc "Dos subjects citados nas atividades, os ids que ainda existem no banco."
+  def existing_subject_ids(activities) do
+    ids = Enum.group_by(activities, & &1.subject_type, & &1.subject_id)
+
+    for {type, schema} <- [
+          {"project", Project},
+          {"repository", Repository},
+          {"deployment", Deployment},
+          {"github_item", Item}
+        ],
+        subject_ids = ids |> Map.get(type, []) |> Enum.reject(&is_nil/1),
+        id <- Repo.all(from s in schema, where: s.id in ^subject_ids, select: s.id),
+        into: MapSet.new(),
+        do: id
   end
 
   def get_activity!(%Project{} = project, id) do

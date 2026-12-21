@@ -25,6 +25,7 @@ defmodule TrilhaWeb.Router do
 
     live_session :authenticated, on_mount: {TrilhaWeb.TailscaleAuth, :require_login} do
       live "/", ProjectLive
+      live "/projetos/:slug", ProjectDetailLive
       live "/activity", ActivityLive
       live "/categories", CategoryLive
     end

@@ -34,10 +34,18 @@ defmodule Trilha.Github do
                kind: kind,
                external_id: external_id
              ),
-           {:ok, _activity} <- record_activity(repository, item, execution_context) do
-        {:ok, item}
+           {:ok, activity} <- record_activity(repository, item, execution_context) do
+        {:ok, {item, activity}}
       end
     end)
+    |> case do
+      {:ok, {item, activity}} ->
+        Activities.broadcast_created(activity)
+        {:ok, item}
+
+      error ->
+        error
+    end
   end
 
   def get_item!(id), do: Repo.get!(Item, id)
@@ -46,6 +54,19 @@ defmodule Trilha.Github do
     Item
     |> where(repository_id: ^repository.id)
     |> order_by(:inserted_at)
+    |> Repo.all()
+  end
+
+  @doc "Itens de todos os repositórios do projeto, do mais novo ao mais antigo, sem o `payload`."
+  def list_project_items(%Project{} = project) do
+    fields = Item.__schema__(:fields) -- [:payload]
+
+    Item
+    |> join(:inner, [i], r in assoc(i, :repository))
+    |> where([i, r], r.project_id == ^project.id)
+    |> order_by([i], desc: i.occurred_at, desc: i.id)
+    |> select([i], struct(i, ^fields))
+    |> preload(:repository)
     |> Repo.all()
   end
 
@@ -84,7 +105,8 @@ defmodule Trilha.Github do
 
       Project
       |> Repo.get!(repository.project_id)
-      |> Activities.create_activity(attrs, execution_context)
+      |> Activities.activity_changeset(attrs, execution_context)
+      |> Repo.insert()
     else
       _nothing_to_record -> {:ok, nil}
     end

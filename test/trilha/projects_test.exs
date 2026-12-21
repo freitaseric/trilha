@@ -45,6 +45,13 @@ defmodule Trilha.ProjectTest do
       assert updated.name == category.name
     end
 
+    test "recusa cor fora do formato #RRGGBB" do
+      for color <- ["red", "#FFF", "#0055AA; background: url(x)"] do
+        assert {:error, changeset} = Projects.create_category(%{name: "Cor", color: color})
+        assert "use o formato #RRGGBB" in errors_on(changeset).color
+      end
+    end
+
     test "recusa ícone fora da lista" do
       assert {:error, changeset} =
                Projects.create_category(%{name: "Fruta", icon_name: "hero-banana"})
